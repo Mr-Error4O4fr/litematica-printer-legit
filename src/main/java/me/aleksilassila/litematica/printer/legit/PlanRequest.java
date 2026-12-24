@@ -1,5 +1,6 @@
 package me.aleksilassila.litematica.printer.legit;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
@@ -11,6 +12,7 @@ import javax.annotation.Nullable;
 public class PlanRequest {
     public final @Nullable BlockHitResult fixedHit;
     private SkipReason reason = SkipReason.NONE;
+    private Item missing = null;
 
     public PlanRequest(@Nullable BlockHitResult fixedHit) {
         this.fixedHit = fixedHit;
@@ -23,12 +25,23 @@ public class PlanRequest {
         }
     }
 
+    /** A guide would fit here, but the player lacks this item. */
+    public void noteMissing(Item item) {
+        note(SkipReason.NO_ITEM);
+        missing = item;
+    }
+
+    public @Nullable Item missing() {
+        return missing;
+    }
+
     public SkipReason reason() {
         return reason;
     }
 
     public void reset() {
         reason = SkipReason.NONE;
+        missing = null;
     }
 
     /** Ordered from least to most informative. */
@@ -43,7 +56,10 @@ public class PlanRequest {
         NOT_AT_CROSSHAIR("nicht im Fadenkreuz"),
         MUST_NOT_SNEAK("geht nur ohne Schleichen"),
         CANNOT_PLACE("lässt sich dort nicht setzen"),
-        WRONG_RESULT("Ausrichtung von hier aus nicht erreichbar");
+        WRONG_RESULT("Ausrichtung von hier aus nicht erreichbar"),
+        WRONG_BLOCK("dort steht ein anderer Block"),
+        NO_SLOT("kein Hotbar-Platz zum Tauschen (pickBlockableSlots)"),
+        REJECTED("der Server nimmt den Block nicht an, später erneut");
 
         public final String text;
 

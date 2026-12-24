@@ -1,20 +1,29 @@
 package me.aleksilassila.litematica.printer.legit;
 
 import me.aleksilassila.litematica.printer.Printer;
+import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.materials.MaterialListSync;
 import me.aleksilassila.litematica.printer.mixin.LocalPlayerAccessor;
 import me.aleksilassila.litematica.printer.mixin.MinecraftInvoker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Runs once per client tick in the keybind phase (see MinecraftMixin) and does at most one step:
@@ -41,6 +50,11 @@ public class PrinterController {
     private static final int SNEAK_RELEASE_TICKS = 4;
     /** Ticks without work before the head turns back to the camera (silentRotation). */
     private static final int RETURN_AFTER_IDLE_TICKS = 15;
+    /** How long a click that was not predicted waits for the server, on top of twice the ping. */
+    private static final int ANSWER_TICKS = 20;
+    /** Without a click for this long the action bar says why, then again after STATUS_EVERY_TICKS. */
+    private static final int STATUS_AFTER_TICKS = 40;
+    private static final int STATUS_EVERY_TICKS = 100;
 
     /** True only while the printer itself calls startUseItem, so MinecraftMixin lets that click through. */
     private static boolean printerClicking = false;
@@ -50,6 +64,7 @@ public class PrinterController {
     private final LocalPlayer player;
     private final RotationManager rotation = new RotationManager();
     private final SilentCamera camera = new SilentCamera();
+    private final MaterialListSync materialList = new MaterialListSync();
     private int idleTicks;
 
     // Grim's DuplicateRotPlace flags two placements whose last yaw change (> 2 degrees) is exactly equal.
@@ -82,11 +97,16 @@ public class PrinterController {
     private int tick;
     private int lastHookTick = -100;
     private int lastClickTick = -100;
+    private int inactiveTick = -100;
+    private int statusTick = -1000;
     private int slotChangedTick = -100;
     private int pauseTicks;
 
     private boolean forceSneak;
     private int ticksSinceSneakNeeded;
+
+    /** Blocks placed into air that Grim only enters into its world with the next movement packet. */
+    private final Set<BlockPos> unreplayed = new HashSet<>();
 
     private int swapFrom = -1;
     private int swapTo = -1;
@@ -124,6 +144,14 @@ public class PrinterController {
 
     public static boolean isPrinterClicking() {
         return printerClicking;
+    }
+
+    public int tick() {
+        return tick;
+    }
+
+    public void onMovePacketSent() {
+        unreplayed.clear();
     }
 
     public void onClientTickStart() {
@@ -166,7 +194,9 @@ public class PrinterController {
         if (camera.isDecoupled() && !PrintSettings.silentRotation()) {
             camera.couple(); // option switched off while the head was turned away
         }
+        materialList.tick(player, tick); // also when off: the last clicks are answered later
         if (!printer.isPrintingEnabled() || shouldPause()) {
+            inactiveTick = tick;
             reset();
             returnHeadToCamera();
             return;
@@ -190,12 +220,28 @@ public class PrinterController {
 
     private void idle() {
         releaseSneakIfUnused();
+        // Also while plans keep coming that never get to a click (no slot to swap into, hotbarOnly)
+        showStatus();
         PrinterPlan next = printer.findPlan();
         if (next != null) {
             idleTicks = 0;
             start(next);
         } else if (++idleTicks >= RETURN_AFTER_IDLE_TICKS) {
             returnHeadToCamera();
+        }
+    }
+
+    /** Printing is on but nothing has been clicked for a while: say why, now and then. */
+    private void showStatus() {
+        if (!Configs.SHOW_SKIP_REASON.getBooleanValue() || tick - statusTick < STATUS_EVERY_TICKS
+                || tick - Math.max(lastClickTick, inactiveTick) < STATUS_AFTER_TICKS) {
+            return;
+        }
+        Component message = printer.statusMessage();
+        if (message != null) {
+            statusTick = tick;
+            player.sendOverlayMessage(message);
+            Printer.printDebug("Status: {}", message.getString());
         }
     }
 
@@ -227,7 +273,10 @@ public class PrinterController {
                 plan = null;
                 return;
             }
-            beginSwap(next.slot());
+            if (!beginSwap(next.slot())) {
+                printer.skip(next.target(), 40, PlanRequest.SkipReason.NO_SLOT);
+                plan = null;
+            }
             return;
         }
 
@@ -293,13 +342,25 @@ public class PrinterController {
         } else if (!settled) {
             waited[0]++;
         }
+        boolean unknownSupport = unreplayed.contains(plan.hit().getBlockPos());
         // Like a player: click as soon as the crosshair is on the planned face, even while still turning or
         // walking (the result is checked with the real crosshair hit, so that is exact).
-        if (ready && !settled && crosshairOnPlannedFace() && !repeatsLastYawDelta() && !staleViewWouldChange()
+        if (ready && !unknownSupport && !settled && crosshairOnPlannedFace() && !repeatsLastYawDelta() && !staleViewWouldChange()
                 && tryClick(false)) {
             return;
         }
         if (settled) {
+            if (unknownSupport) {
+                // Without a movement packet since that placement Grim sees air there (AirLiquidPlace). A still
+                // head sends none, so move it one mouse step. Without rotation: wait, one comes every second.
+                if (PrintSettings.autoRotate()) {
+                    if (PrintSettings.silentRotation()) {
+                        camera.decouple(player);
+                    }
+                    rotation.nudge(mc, player);
+                }
+                return;
+            }
             if (!ready) {
                 return; // slot or sneak state still on its way to the server
             }
@@ -454,9 +515,23 @@ public class PrinterController {
             hotbarLastUsed[selected] = tick;
         }
         printer.onClicked(plan.target());
+        printer.clicked(plan.target(), stateBeforeClick);
+        materialList.onClicked(plan.target(), stateBeforeClick, tick);
+        BlockState now = player.level().getBlockState(plan.target());
+        if (now.equals(stateBeforeClick)) {
+            // Not predicted (note block, lever, ender eye): a second click now would be one too many
+            printer.awaitAnswer(plan.target(), stateBeforeClick, tick + answerTicks());
+        } else if (stateBeforeClick.isAir() || stateBeforeClick.getBlock() instanceof LiquidBlock) {
+            unreplayed.add(plan.target());
+        }
         toIdle();
         continueAfterClick();
         return true;
+    }
+
+    private int answerTicks() {
+        PlayerInfo info = player.connection.getPlayerInfo(player.getUUID());
+        return ANSWER_TICKS + (info == null ? 0 : info.getLatency() / 25);
     }
 
     /**
@@ -529,14 +604,19 @@ public class PrinterController {
 
     // ---- inventory swap: like opening the inventory, swapping with a number key, closing it ----
 
-    private void beginSwap(int from) {
+    private boolean beginSwap(int from) {
         Inventory inventory = player.getInventory();
         swapFrom = from;
         swapTo = -1;
         // An empty hotbar slot, otherwise the item the blocks in reach need least, of those the one used
         // longest ago. Every swap stops the player for a few ticks, so swap back and forth as little as possible.
+        // Only the slots SwapSlots allows: sword, tools and food stay.
+        boolean[] usable = SwapSlots.usable(inventory);
         int fewest = 0;
         for (int i = 0; i < 9; i++) {
+            if (!usable[i]) {
+                continue;
+            }
             if (inventory.getItem(i).isEmpty()) {
                 swapTo = i;
                 break;
@@ -547,11 +627,15 @@ public class PrinterController {
                 fewest = needed;
             }
         }
+        if (swapTo == -1) {
+            return false;
+        }
         hotbarLastUsed[swapTo] = tick;
         forceSneak = false;
         state = State.SWAP_STOP;
         stateTicks = 0;
         Printer.printDebug("Hole Item aus Slot {} in Hotbar-Slot {}", swapFrom, swapTo);
+        return true;
     }
 
     private void swapStop() {

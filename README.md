@@ -21,8 +21,8 @@ would (thats the "Legit" Part): it turns your head onto each block and clicks it
 
 | Minecraft | Branch | Download |
 |---|---|---|
-| 26.4 and 26.4.1 (one jar) | [`legit-26.4.x`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/legit-26.4.x) | [v3.4.1-legit-26.4.x](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.1-legit-26.4.x) |
-| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.4.1-legit](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.1-legit) |
+| 26.4 and 26.4.1 (one jar) | [`legit-26.4.x`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/legit-26.4.x) | [v3.5.0-legit-26.4.x](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.5.0-legit-26.4.x) |
+| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.5.0-legit](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.5.0-legit) |
 
 ## Demo
 
@@ -46,8 +46,20 @@ Modified in December 2026. Compared to the original printer:
 - **Silent rotation.** Only your head turns (what the server and others see), your camera stays with your mouse.
 - **Turbo.** Up to 20 blocks per second. The key is in Minecraft's own controls menu (unbound by default).
 - **Works while walking**, and can fetch items from your inventory into the hotbar.
-- **Fixes:** double slabs are built, the daylight detector is no longer toggled by accident, levers, repeaters, comparators, doors,
-  trapdoors and fence gates that face the wrong way are no longer clicked over and over.
+- **More blocks:** connected walls, corner stairs, hanging signs, vines and lichen on several faces, eggs and petals,
+  and blocks whose final state only comes later (crops, snowy grass, a locked hopper) are built.
+- **Careful with your things:** never pours water or lava, never clicks endlessly on something a click can't change,
+  swaps only into the hotbar slots Litematica allows, keeps food and (by default) tools.
+- **Says why it waits:** a short line in the action bar, e.g. which item is missing. Blocks can be excluded.
+- **Dirt paths:** places dirt if needed and flattens it with a shovel.
+- **Concrete from powder:** next to or into water, where the powder hardens at once, concrete powder is used if you
+  have no concrete. No powder is left behind.
+- **Material list:** Litematica's material list counts down while printing. A block is taken off once the server has
+  confirmed it. The idea is by **CNGM222**
+  ([pull request #49](https://github.com/sakura-ryoko/litematica-printer/pull/49) of sakura-ryoko/litematica-printer).
+- **Server off switch:** server admins can switch the printer off (see below).
+- **Fixes:** double slabs are built, the daylight detector is no longer toggled by accident, levers, repeaters,
+  comparators, doors, trapdoors and fence gates that face the wrong way are no longer clicked over and over.
 - **Signs** are only filled with the schematic's text while printing is active.
 - **Removed:** the unused update checker.
 
@@ -75,19 +87,38 @@ At the bottom of Litematica's *Generic* tab (`M + C`).
 | `silentRotation` | on | Only the head turns, the camera stays with the mouse |
 | `rotate` | on | Off: never turn, only place where your own crosshair points |
 | `placeDelayTicks` | 3 | Minimum ticks between two clicks |
-| `printingRange` | 4.5 | Maximum distance from the eye to the clicked point |
+| `printingRange` | 4.5 | Maximum distance from the eye to the clicked point (up to 10, never more than your own interaction range) |
 | `hotbarOnly` | off | Never swap items from the inventory |
+| `excludeBlocks` | empty | Block ids that are never placed or changed, e.g. `minecraft:glass` |
+| `showSkipReason` | on | The action bar says why blocks in reach are waiting |
 | `interactBlocks` | on | Allow clicking existing blocks (repeater delay, note blocks, candles, ...) |
+
+Items are swapped into the hotbar only into Litematica's `pickBlockableSlots` (default 1-5). Food stays there, and
+tools and other damageable items too unless you turn off `pickBlockAvoidDamageable`.
+
+## For server admins: switching the printer off
+
+If the server's scoreboard has a team named `no_litematica_printer`, this fork stays off and tells the player once:
+
+```
+/team add no_litematica_printer
+```
+
+The team can stay empty. `/team remove no_litematica_printer` allows the printer again. The mod only reads the team
+list that Minecraft sends to every player anyway; it sends nothing. This is a convention of this fork, not a standard,
+and no protection: other mods, older versions or a modified build ignore it. Use your anticheat and rules for that.
 
 ## Performance
 
-Light. Timed around the printer's own tick (not Litematica or its rendering), in eight automated test runs of version
-3.4.1 on a desktop PC against a local Purpur 26.3 server with GrimAC, partly two tests at once. A tick lasts 50 ms.
+Light. Timed around the printer's own tick (not Litematica or its rendering), in 24 automated test runs of version
+3.5.0 on a desktop PC against a local Purpur 26.3 server with GrimAC, partly three tests at once. A tick lasts 50 ms.
 
 | Situation | Median per tick | 95 % of ticks below | Worst single tick |
 |---|---|---|---|
-| Nothing left to place | 0.04 to 0.09 ms | 0.3 ms | 0.3 ms |
-| Building | 0.02 to 0.8 ms | 5 ms | 75 ms |
+| Nothing left to place | 0.04 to 0.15 ms | 1.8 ms | 27 ms |
+| Building | 0.01 to 0.9 ms | 3.1 ms | 76 ms |
+
+Speed, with 56 blocks around a standing player: 6.6 blocks per second by default, 20 with `turbo`.
 
 ## Privacy and safety
 
@@ -97,14 +128,18 @@ writes no files of its own (settings are stored in Litematica's config).
 ## Tested with
 
 Tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on a local Purpur 26.3 test server
-without alerts or setbacks. Other anticheats and other server setups are **not** tested.
+without alerts or setbacks. Other anticheats and other server setups are **not** tested, neither are two-block-high
+kelp, sugar cane and the material list when the server refuses a click.
 
 ## Known limitations
 
-- Liquids are not placed, rails are sometimes incomplete.
+- Liquids and lily pads are not placed, rails are sometimes incomplete.
+- A dirt path needs air above and a shovel. If the block above it is placed first, it stays plain dirt.
+- The block you stand on is not flattened or tilled (Grim would flag the drop); step off it.
+- Contents and states a click can't set stay empty or off: composter or honey level, a lit furnace, bites of a cake.
+- Giant mushrooms with inner faces and grown chorus flowers stay incomplete. Coral blocks are placed even without
+  water and die.
 - While sprint-jumping past a wall, not every block is placed.
-- Now and then Grim rejects blocks placed against one the printer set just before (`AirLiquidPlace`). The printer
-  places them again.
 - With turbo, Paper and Purpur servers now and then drop a single click without any message, most likely when the
   server or the connection stutters and several clicks arrive at once. The printer places the block again. Only if the
   very last clicks of a build are dropped, ghost blocks can remain.

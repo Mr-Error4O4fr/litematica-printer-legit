@@ -8,15 +8,22 @@ import me.aleksilassila.litematica.printer.config.Hotkeys;
 import me.aleksilassila.litematica.printer.guides.Guide;
 import me.aleksilassila.litematica.printer.guides.Guides;
 import me.aleksilassila.litematica.printer.guides.interaction.InteractionGuide;
+import me.aleksilassila.litematica.printer.guides.placement.PlacementGuide;
 import me.aleksilassila.litematica.printer.legit.Aim;
+import me.aleksilassila.litematica.printer.legit.Backoff;
+import me.aleksilassila.litematica.printer.legit.ExcludeList;
 import me.aleksilassila.litematica.printer.legit.PlanRequest;
 import me.aleksilassila.litematica.printer.legit.PrintSettings;
 import me.aleksilassila.litematica.printer.legit.PrinterController;
 import me.aleksilassila.litematica.printer.legit.PrinterPlan;
+import me.aleksilassila.litematica.printer.legit.SkipStatus;
+import me.aleksilassila.litematica.printer.legit.ServerSwitch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -45,13 +52,21 @@ public class Printer {
     public final LocalPlayer player;
     public final PrinterController controller;
     private final Guides interactionGuides = new Guides();
+    private final ServerSwitch serverSwitch = new ServerSwitch();
 
     private int tick = 0;
     private final Map<BlockPos, Integer> retryAt = new HashMap<>();
     private Vec3 retryOrigin = null;
     private final Map<BlockPos, PlanRequest.SkipReason> lastReason = new HashMap<>();
+    /** Clicks the client could not predict (note block, lever): state before the click and until when to wait. */
+    private final Map<BlockPos, Await> awaiting = new HashMap<>();
+    private record Await(BlockState before, int until) {
+    }
     /** How many blocks in reach still need each item, from the last search. */
     private final Map<Item, Integer> demand = new HashMap<>();
+    private final Backoff backoff = new Backoff();
+    private final SkipStatus status = new SkipStatus();
+    private List<BlockPos> lastPositions = List.of();
 
     public Printer(@Nonnull Minecraft client, @Nonnull LocalPlayer player) {
         this.player = player;
@@ -62,7 +77,8 @@ public class Printer {
         if (SchematicWorldHandler.getSchematicWorld() == null) {
             return false;
         }
-        return Configs.PRINT_MODE.getBooleanValue() || Hotkeys.PRINT.getKeybind().isPressed();
+        return serverSwitch.allows(player,
+                Configs.PRINT_MODE.getBooleanValue() || Hotkeys.PRINT.getKeybind().isPressed());
     }
 
     /** Next click to do, or null. Without auto-rotation only the block under the crosshair is considered. */
@@ -89,6 +105,8 @@ public class Printer {
         List<BlockPos> positions = fixedHit != null
                 ? List.of(fixedHit.getBlockPos().relative(fixedHit.getDirection()), fixedHit.getBlockPos())
                 : getReachablePositions(worldSchematic);
+        lastPositions = positions;
+        backoff.purge(player.level(), controller.tick());
 
         int budget = POSITIONS_PER_TICK;
         long deadline = System.nanoTime() + SEARCH_NANOS_PER_TICK;
@@ -96,11 +114,12 @@ public class Printer {
         double reach = PrintSettings.reach(player);
         List<BlockPos> pending = fixedHit == null ? pendingInReach(worldSchematic, positions, eye, reach) : List.of();
         for (BlockPos position : positions) {
-            if (retryAt.getOrDefault(position, Integer.MIN_VALUE) > tick) {
+            if (retryAt.getOrDefault(position, Integer.MIN_VALUE) > tick || isAwaiting(position)) {
                 continue;
             }
             SchematicBlockState state = new SchematicBlockState(player.level(), worldSchematic, position);
-            if (state.targetState.equals(state.currentState) || state.targetState.isAir()) {
+            if (state.targetState.equals(state.currentState) || state.targetState.isAir()
+                    || ExcludeList.excludes(state.targetState, state.currentState)) {
                 continue;
             }
             if (budget <= 0 || System.nanoTime() > deadline) {
@@ -111,24 +130,47 @@ public class Printer {
             if (fixedHit == null && !Aim.isMoving(player) && hasPendingBehind(pending, position, eye)) {
                 continue; // build the one behind first, this one would hide its support
             }
-            budget--; // only positions the guides look at count, waiting ones must not use up the tick
-
+            if (backoff.blocks(position, state.currentState, controller.tick())) {
+                skip(position, RETRY_TICKS, PlanRequest.SkipReason.REJECTED);
+                continue;
+            }
             request.reset();
+            boolean tried = false;
             for (Guide guide : interactionGuides.getInteractionGuides(state)) {
                 boolean allowed = Configs.INTERACT_BLOCKS.getBooleanValue() || !(guide instanceof InteractionGuide);
                 if (allowed && guide.canExecute(player)) {
-                    PrinterPlan plan = guide.plan(player, request);
-                    if (plan != null) {
+                    tried = true;
+                    // Where a block already stands, "cannot be placed" says nothing (it may only be powered)
+                    PlanRequest notes = guide instanceof PlacementGuide placement && !placement.canAddHere()
+                            ? new PlanRequest(fixedHit) : request;
+                    PrinterPlan plan = guide.plan(player, notes);
+                    // Interaction guides only hold the item, it is not placed
+                    if (plan != null && !(guide instanceof PlacementGuide && ExcludeList.places(plan.item()))) {
                         lastReason.remove(position);
+                        status.forget(position);
                         return plan;
+                    }
+                } else if (allowed) {
+                    Item missing = guide.missingItem(player);
+                    if (missing != null) {
+                        request.noteMissing(missing);
                     }
                 }
                 if (guide.skipOtherGuides()) {
                     break;
                 }
             }
+            // Only positions with something to try count: waiting ones and blocks that are placed as far as
+            // possible must not use up the tick
+            if (tried) {
+                budget--;
+            }
+            if (request.reason() == PlanRequest.SkipReason.NONE && !state.currentState.canBeReplaced()
+                    && state.currentState.getBlock() != state.targetState.getBlock()) {
+                request.note(PlanRequest.SkipReason.WRONG_BLOCK);
+            }
             // Walking, a block out of reach now is in reach a few ticks later
-            skip(position, Aim.isMoving(player) ? RETRY_TICKS_MOVING : RETRY_TICKS, request.reason());
+            skip(position, Aim.isMoving(player) ? RETRY_TICKS_MOVING : RETRY_TICKS, request.reason(), request.missing());
         }
         return null;
     }
@@ -146,7 +188,7 @@ public class Printer {
         double covered = Math.atan(1.0 / Math.max(distance, 0.5));
         Vec3 direction = toThis.normalize();
         for (BlockPos other : pending) {
-            if (other.equals(position) || retryAt.getOrDefault(other, Integer.MIN_VALUE) > tick) {
+            if (other.equals(position) || retryAt.getOrDefault(other, Integer.MIN_VALUE) > tick || isAwaiting(other)) {
                 continue;
             }
             // The block behind is usually placed by clicking one of its sides (the top of what it stands on,
@@ -185,7 +227,7 @@ public class Printer {
     }
 
     public int demand(Item item) {
-        return demand.getOrDefault(item, 0);
+        return demand.getOrDefault(item, 0) + demand.getOrDefault(BlockHelper.concreteFor(item), 0);
     }
 
     /** The block is missing and its item sits in the main inventory only: placing it means a swap first. */
@@ -194,18 +236,65 @@ public class Printer {
             return false;
         }
         var target = schematic.getBlockState(pos);
-        return !target.isAir() && !hotbar.contains(target.getBlock().asItem());
+        var powder = BlockHelper.concretePowder(target.getBlock());
+        return !target.isAir() && !hotbar.contains(target.getBlock().asItem())
+                && (powder == null || !hotbar.contains(powder.asItem()));
     }
 
     /** Leaves a position alone for a while. Logs why when debugging (only when the reason changes). */
     public void skip(BlockPos position, int ticks, @Nullable PlanRequest.SkipReason reason) {
+        skip(position, ticks, reason, null);
+    }
+
+    private void skip(BlockPos position, int ticks, @Nullable PlanRequest.SkipReason reason, @Nullable Item missing) {
         retryAt.put(position, tick + ticks);
+        if (reason != null) {
+            status.note(position, reason, missing);
+        }
         if (reason != null && Configs.PRINT_DEBUG.getBooleanValue() && lastReason.put(position, reason) != reason) {
             printDebug("Ueberspringe {} ({}): {}", position.toShortString(),
                     SchematicWorldHandler.getSchematicWorld() != null
                             ? SchematicWorldHandler.getSchematicWorld().getBlockState(position).getBlock().getName().getString()
                             : "?", reason.text);
         }
+    }
+
+    /** The click changed nothing on the client: leave the block alone until the server answered. */
+    public void awaitAnswer(BlockPos position, BlockState before, int untilTick) {
+        awaiting.put(position.immutable(), new Await(before, untilTick));
+    }
+
+    private boolean isAwaiting(BlockPos position) {
+        Await await = awaiting.get(position);
+        if (await == null) {
+            return false;
+        }
+        if (controller.tick() < await.until() && player.level().getBlockState(position).equals(await.before())) {
+            return true;
+        }
+        awaiting.remove(position);
+        return false;
+    }
+
+    /** Why the blocks in reach of the last search still wait (most frequent reason), or null. */
+    public @Nullable Component statusMessage() {
+        WorldSchematic schematic = SchematicWorldHandler.getSchematicWorld();
+        if (schematic == null) {
+            return null;
+        }
+        Vec3 eye = player.getEyePosition();
+        double reach = PrintSettings.reach(player);
+        return status.message(lastPositions, pos -> {
+            BlockState target = schematic.getBlockState(pos);
+            BlockState current = player.level().getBlockState(pos);
+            return !target.isAir() && !target.equals(current) && !ExcludeList.excludes(target, current)
+                    && Math.sqrt(new AABB(pos).distanceToSqr(eye)) <= reach + 0.5;
+        });
+    }
+
+    /** Remembers the click, so that a block the server keeps refusing is retried less and less often. */
+    public void clicked(BlockPos position, BlockState before) {
+        backoff.clicked(position, before, controller.tick());
     }
 
     /** The neighbours may just have got their support, so they are tried again right away. */
@@ -247,16 +336,20 @@ public class Printer {
             for (int x = -r; x <= r; x++) {
                 for (int z = -r; z <= r; z++) {
                     BlockPos pos = center.offset(x, y, z);
-                    if (!DataManager.getRenderLayerRange().isPositionWithinRange(pos)) {
+                    // Clicked points lie on the target's own box or at most one block beside it. Without
+                    // allocating: with a large range this runs for thousands of positions
+                    double dx = Math.max(0, Math.max(pos.getX() - eye.x, eye.x - pos.getX() - 1));
+                    double dy = Math.max(0, Math.max(pos.getY() - eye.y, eye.y - pos.getY() - 1));
+                    double dz = Math.max(0, Math.max(pos.getZ() - eye.z, eye.z - pos.getZ() - 1));
+                    double distanceSqr = dx * dx + dy * dy + dz * dz;
+                    if (distanceSqr > (reach + 1) * (reach + 1)
+                            || !DataManager.getRenderLayerRange().isPositionWithinRange(pos)) {
                         continue;
                     }
-                    // Clicked points lie on the target's own box or at most one block beside it
-                    double distance = Math.sqrt(new AABB(pos).distanceToSqr(eye));
-                    if (distance > reach + 1) {
-                        continue;
-                    }
+                    double distance = Math.sqrt(distanceSqr);
                     var target = schematic.getBlockState(pos);
-                    if (target.isAir() || target.equals(player.level().getBlockState(pos))) {
+                    if (target.isAir() || target.equals(player.level().getBlockState(pos))
+                            || ExcludeList.contains(target.getBlock())) {
                         continue;
                     }
                     positions.add(pos);

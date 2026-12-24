@@ -9,7 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -74,6 +76,16 @@ public abstract class InteractionGuide extends Guide {
     public boolean confirm(LocalPlayer player, BlockHitResult hit, PrinterPlan plan) {
         return hit.getBlockPos().equals(state.blockPos) && faceAllowed(hit.getDirection())
                 && ItemStack.isSameItem(player.getMainHandItem(), plan.item());
+    }
+
+    /**
+     * A dirt path and farmland are 1/16 lower than dirt. Made under the player's feet (or just before stepping
+     * on it) Grim flags the drop (Simulation, offset 0.0625), so that block waits until the player is elsewhere.
+     */
+    protected boolean standsOn(LocalPlayer player) {
+        Vec3 motion = player.getDeltaMovement();
+        return player.getBoundingBox().inflate(0.05, 0, 0.05).expandTowards(motion.x * 3, -0.5, motion.z * 3)
+                .intersects(new AABB(state.blockPos));
     }
 
     @Override

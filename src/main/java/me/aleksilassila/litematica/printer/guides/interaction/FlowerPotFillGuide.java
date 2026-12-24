@@ -4,6 +4,7 @@ import me.aleksilassila.litematica.printer.SchematicBlockState;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import javax.annotation.Nonnull;
 import java.util.Collections;
@@ -27,7 +28,8 @@ public class FlowerPotFillGuide extends InteractionGuide {
     public boolean canExecute(LocalPlayer player) {
         if (content == null)
             return false;
-        if (!(currentState.getBlock() instanceof FlowerPotBlock))
+        // A click on a filled pot changes nothing, so a wrong plant would be clicked forever
+        if (!(currentState.getBlock() instanceof FlowerPotBlock pot) || pot.getPotted() != Blocks.AIR)
             return false;
 
         return super.canExecute(player);
