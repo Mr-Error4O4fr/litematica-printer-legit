@@ -17,6 +17,13 @@ would (thats the "Legit" Part): it turns your head onto each block and clicks it
 > Many servers forbid automatic building, **even if their anticheat reports nothing**. Use it only where it is allowed.
 > There is no guarantee against kicks or bans. You use it at your own risk.
 
+## Versions
+
+| Minecraft | Branch | Download |
+|---|---|---|
+| 26.4 and 26.4.1 (one jar) | [`legit-26.4.x`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/legit-26.4.x) | [v3.4.1-legit-26.4.x](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.1-legit-26.4.x) |
+| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.4.1-legit](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.1-legit) |
+
 ## Demo
 
 The printer builds a small temple around the player, seen in third person (F5): the head turns to every block, the
@@ -39,7 +46,8 @@ Modified in December 2026. Compared to the original printer:
 - **Silent rotation.** Only your head turns (what the server and others see), your camera stays with your mouse.
 - **Turbo.** Up to 20 blocks per second. The key is in Minecraft's own controls menu (unbound by default).
 - **Works while walking**, and can fetch items from your inventory into the hotbar.
-- **Fixes:** double slabs are built, the daylight detector is no longer toggled by accident.
+- **Fixes:** double slabs are built, the daylight detector is no longer toggled by accident, levers, repeaters, comparators, doors,
+  trapdoors and fence gates that face the wrong way are no longer clicked over and over.
 - **Signs** are only filled with the schematic's text while printing is active.
 - **Removed:** the unused update checker.
 
@@ -73,13 +81,13 @@ At the bottom of Litematica's *Generic* tab (`M + C`).
 
 ## Performance
 
-Light. Timed around the printer's own tick (not Litematica or its rendering), in six automated test runs of version
-3.4.0 on a desktop PC against a local Purpur 26.3 server with GrimAC. A tick lasts 50 ms.
+Light. Timed around the printer's own tick (not Litematica or its rendering), in eight automated test runs of version
+3.4.1 on a desktop PC against a local Purpur 26.3 server with GrimAC, partly two tests at once. A tick lasts 50 ms.
 
 | Situation | Median per tick | 95 % of ticks below | Worst single tick |
 |---|---|---|---|
-| Nothing left to place | 0.05 to 0.06 ms | 0.2 ms | 0.6 ms |
-| Building | 0.03 to 0.65 ms | 1.3 ms | 9 ms |
+| Nothing left to place | 0.04 to 0.09 ms | 0.3 ms | 0.3 ms |
+| Building | 0.02 to 0.8 ms | 5 ms | 75 ms |
 
 ## Privacy and safety
 
@@ -97,6 +105,11 @@ without alerts or setbacks. Other anticheats and other server setups are **not**
 - While sprint-jumping past a wall, not every block is placed.
 - Now and then Grim rejects blocks placed against one the printer set just before (`AirLiquidPlace`). The printer
   places them again.
+- With turbo, Paper and Purpur servers now and then drop a single click without any message, most likely when the
+  server or the connection stutters and several clicks arrive at once. The printer places the block again. Only if the
+  very last clicks of a build are dropped, ghost blocks can remain.
+- Shortly after you start, the server may still use your previous view direction for a block, so a furnace, observer or
+  lever can end up facing the wrong way. The cause is unknown; check the first blocks.
 - Some schematic states can only be reached from another standpoint; walk around your build.
 
 ## Building
