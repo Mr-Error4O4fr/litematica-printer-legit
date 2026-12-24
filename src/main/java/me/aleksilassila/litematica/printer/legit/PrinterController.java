@@ -308,8 +308,13 @@ public class PrinterController {
                 return;
             }
             if (staleViewWouldChange()) {
+                // The server was seen without the new view. Vanilla only sends a rotation that changed, so move
+                // one mouse step: it goes out again while we wait.
+                if (PrintSettings.autoRotate()) {
+                    rotation.nudge(mc, player);
+                }
                 waited[0]++;
-                return; // one tick more, then the server has this view for sure
+                return;
             }
             if (tryClick(true)) {
                 return;
