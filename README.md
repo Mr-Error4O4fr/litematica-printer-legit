@@ -22,7 +22,7 @@ would (thats the "Legit" Part): it turns your head onto each block and clicks it
 | Minecraft | Branch | Download |
 |---|---|---|
 | 26.4 and 26.4.1 (one jar) | [`legit-26.4.x`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/legit-26.4.x) | [v3.5.0-legit-26.4.x](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.5.0-legit-26.4.x) |
-| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.5.0-legit](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.5.0-legit) |
+| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.5.0-legit-26.3](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.5.0-legit-26.3) |
 
 ## Demo
 
