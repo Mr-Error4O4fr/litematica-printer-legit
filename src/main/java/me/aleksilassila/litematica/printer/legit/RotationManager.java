@@ -52,7 +52,7 @@ public class RotationManager {
         double unit = turnPerPixel(mc);
         double degPerPixel = unit * 0.15;
         double dYaw = Mth.wrapDegrees(yaw - player.getYRot());
-        double dPitch = Mth.clamp(pitch, -90.0F, 90.0F) - player.getXRot();
+        double dPitch = Math.clamp(pitch, -90.0F, 90.0F) - player.getXRot();
         double dist = Math.sqrt(dYaw * dYaw + dPitch * dPitch);
         if (dist < 1.0E-6) {
             return;

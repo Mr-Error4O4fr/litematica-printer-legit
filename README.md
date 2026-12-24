@@ -10,12 +10,19 @@
 > Please report problems with this fork [here](https://github.com/Mr-Error4O4fr/litematica-printer-legit/issues),
 > **not** to the original authors.
 
-A client-side Fabric mod for Minecraft 26.3 that places the blocks of a Litematica schematic for you, the way a player
+A client-side Fabric mod for Minecraft 26.4 and 26.4.1 that places the blocks of a Litematica schematic for you, the way a player
 would (thats the "Legit" Part): it turns your head onto each block and clicks it through the normal crosshair. 
 
 > [!WARNING]
 > Many servers forbid automatic building, **even if their anticheat reports nothing**. Use it only where it is allowed.
 > There is no guarantee against kicks or bans. You use it at your own risk.
+
+## Versions
+
+| Minecraft | Branch | Download |
+|---|---|---|
+| 26.4 and 26.4.1 (one jar) | [`legit-26.4.x`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/legit-26.4.x) | [v3.4.0-legit-26.4.x](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.0-legit-26.4.x) |
+| 26.3 | [`main`](https://github.com/Mr-Error4O4fr/litematica-printer-legit/tree/main) | [v3.4.0-legit](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases/tag/v3.4.0-legit) |
 
 ## Demo
 
@@ -43,8 +50,8 @@ Modified in December 2026. Compared to the original printer:
 - **Signs** are only filled with the schematic's text while printing is active.
 - **Removed:** the unused update checker.
 
-It was tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on a local Purpur 26.3 test server
-without alerts or setbacks. Other anticheats and other server setups are **not** tested.
+It was tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on local Purpur 26.4 and 26.4.1 test
+servers without alerts or setbacks. Other anticheats and other server setups are **not** tested.
 
 ## Privacy and safety
 
@@ -53,9 +60,9 @@ writes no files of its own (settings are stored in Litematica's config).
 
 ## Installation
 
-1. Install [Fabric](https://fabricmc.net/use/installer/) for Minecraft 26.3 (needs Java 25).
+1. Install [Fabric](https://fabricmc.net/use/installer/) for Minecraft 26.4 or 26.4.1 (needs Java 25).
 2. Put these into your `mods/` folder:
-   - MaLiLib 0.30.x (0.30.1 or newer) and Litematica 0.29.x
+   - MaLiLib 0.31.x (0.31.1 or newer) and Litematica 0.30.x (0.30.1 or newer)
    - the jar from this repository's [Releases](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases)
 3. Do **not** install the original Litematica Printer next to it.
 

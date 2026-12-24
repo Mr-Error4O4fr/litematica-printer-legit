@@ -55,7 +55,7 @@ public final class Aim {
         double dz = point.z - eye.z;
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
         float pitch = (float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG);
-        return new float[]{currentYaw + Mth.wrapDegrees(yaw - currentYaw), Mth.clamp(pitch, -90.0F, 90.0F)};
+        return new float[]{currentYaw + Mth.wrapDegrees(yaw - currentYaw), Math.clamp(pitch, -90.0F, 90.0F)};
     }
 
     /** The crosshair ray vanilla's pick() casts for this rotation (outline shapes, no fluids). */
@@ -68,7 +68,7 @@ public final class Aim {
     public static double angleTo(LocalPlayer player, Vec3 eye, Vec3 point) {
         Vec3 look = player.getViewVector(1.0F);
         Vec3 to = point.subtract(eye).normalize();
-        return Math.toDegrees(Math.acos(Mth.clamp(look.dot(to), -1.0, 1.0)));
+        return Math.toDegrees(Math.acos(Math.clamp(look.dot(to), -1.0, 1.0)));
     }
 
     /**

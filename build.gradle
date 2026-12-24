@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version '1.18.4'
+	id 'net.fabricmc.fabric-loom' version '1.19.7'
 	id 'maven-publish'
 }
 
@@ -34,6 +34,8 @@ dependencies {
 	implementation fabricApi.module("fabric-key-mapping-api-v1", project.fabric_api_version)
 	include fabricApi.module("fabric-key-mapping-api-v1", project.fabric_api_version)
 	include fabricApi.module("fabric-api-base", project.fabric_api_version)
+	// Since 26.4 the key mapping module needs the screen module
+	include fabricApi.module("fabric-screen-api-v1", project.fabric_api_version)
 
 	compileOnly "com.terraformersmc:modmenu:${project.mod_menu_version}"
 	// Only in dev runs, not in the jar: checks that every mixin applies (task runClientMixinAudit)
@@ -42,7 +44,7 @@ dependencies {
 
 base {
 	group = project.group + "." + project.mod_id
-	archivesName = project.mod_file_name + '-' + project.minecraft_version_out
+	archivesName = project.mod_file_name + '-' + project.jar_minecraft_version
 	version = project.mod_version
 
 	if (version.endsWith('-dev')) {

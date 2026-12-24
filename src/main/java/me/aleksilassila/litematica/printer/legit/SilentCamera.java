@@ -1,7 +1,6 @@
 package me.aleksilassila.litematica.printer.legit;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 
 /**
  * Option "silentRotation": the player's head (what the server and other players see, and what movement and
@@ -38,7 +37,7 @@ public class SilentCamera {
 
     /** Mouse movement while decoupled, like Entity.turn. */
     public void turn(double dx, double dy) {
-        pitch = Mth.clamp(pitch + (float) dy * 0.15F, -90.0F, 90.0F);
+        pitch = Math.clamp(pitch + (float) dy * 0.15F, -90.0F, 90.0F);
         yaw += (float) dx * 0.15F;
     }
 
