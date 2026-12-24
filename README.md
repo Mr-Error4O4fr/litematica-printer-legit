@@ -43,14 +43,6 @@ Modified in December 2026. Compared to the original printer:
 - **Signs** are only filled with the schematic's text while printing is active.
 - **Removed:** the unused update checker.
 
-It was tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on a local Purpur 26.3 test server
-without alerts or setbacks. Other anticheats and other server setups are **not** tested.
-
-## Privacy and safety
-
-The mod talks only to the Minecraft server you are playing on. It makes no web requests, has no telemetry and reads or
-writes no files of its own (settings are stored in Litematica's config).
-
 ## Installation
 
 1. Install [Fabric](https://fabricmc.net/use/installer/) for Minecraft 26.3 (needs Java 25).
@@ -61,8 +53,12 @@ writes no files of its own (settings are stored in Litematica's config).
 
 ## Usage
 
-Load a schematic with Litematica, then press `CAPS_LOCK` to toggle printing or hold `V`. The settings are at the bottom
-of Litematica's *Generic* tab (`M + C`), the other keys under *Hotkeys*.
+Load a schematic with Litematica, then press `CAPS_LOCK` to toggle printing or hold `V`. The keys are under Litematica's
+*Hotkeys* tab (`M + C`).
+
+## Settings
+
+At the bottom of Litematica's *Generic* tab (`M + C`).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -74,6 +70,26 @@ of Litematica's *Generic* tab (`M + C`), the other keys under *Hotkeys*.
 | `printingRange` | 4.5 | Maximum distance from the eye to the clicked point |
 | `hotbarOnly` | off | Never swap items from the inventory |
 | `interactBlocks` | on | Allow clicking existing blocks (repeater delay, note blocks, candles, ...) |
+
+## Performance
+
+Light. Timed around the printer's own tick (not Litematica or its rendering), in six automated test runs of version
+3.4.0 on a desktop PC against a local Purpur 26.3 server with GrimAC. A tick lasts 50 ms.
+
+| Situation | Median per tick | 95 % of ticks below | Worst single tick |
+|---|---|---|---|
+| Nothing left to place | 0.05 to 0.06 ms | 0.2 ms | 0.6 ms |
+| Building | 0.03 to 0.65 ms | 1.3 ms | 9 ms |
+
+## Privacy and safety
+
+The mod talks only to the Minecraft server you are playing on. It makes no web requests, has no telemetry and reads or
+writes no files of its own (settings are stored in Litematica's config).
+
+## Tested with
+
+Tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on a local Purpur 26.3 test server
+without alerts or setbacks. Other anticheats and other server setups are **not** tested.
 
 ## Known limitations
 
