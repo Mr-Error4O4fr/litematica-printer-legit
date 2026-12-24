@@ -5,7 +5,10 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "BlockItemInvoker",
+    "BlockStatePredictionHandlerAccessor",
     "CameraMixin",
+    "ClientCommonPacketListenerImplMixin",
+    "ClientLevelAccessor",
     "ClientPacketListenerMixin",
     "ConfigsMixin",
     "GuiConfigsMixin",

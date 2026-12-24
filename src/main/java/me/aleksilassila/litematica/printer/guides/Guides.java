@@ -24,6 +24,8 @@ public class Guides {
         registerGuide(TorchGuide.class, TorchBlock.class);
         registerGuide(FarmlandGuide.class, FarmlandBlock.class);
         registerGuide(TillingGuide.class, FarmlandBlock.class);
+        registerGuide(DirtPathGuide.class, PathBlock.class);
+        registerGuide(FlattenGuide.class, PathBlock.class);
         registerGuide(RailGuesserGuide.class, BaseRailBlock.class);
         registerGuide(ChestGuide.class, ChestBlock.class);
         registerGuide(FlowerPotGuide.class, FlowerPotBlock.class);
@@ -49,12 +51,14 @@ public class Guides {
         registerGuide(CycleStateGuide.class,
                 DoorBlock.class, FenceGateBlock.class, TrapDoorBlock.class,
                 LeverBlock.class,
-                RepeaterBlock.class, ComparatorBlock.class, NoteBlock.class);
+                RepeaterBlock.class, ComparatorBlock.class, NoteBlock.class, DaylightDetectorBlock.class);
         registerGuide(BlockReplacementGuide.class, SnowLayerBlock.class, SeaPickleBlock.class, CandleBlock.class,
-                SlabBlock.class);
+                SlabBlock.class, TurtleEggBlock.class, FlowerBedBlock.class, LeafLitterBlock.class);
+        registerGuide(MultifaceGuide.class, VineBlock.class, MultifaceBlock.class);
         registerGuide(LogGuide.class);
         registerGuide(LogStrippingGuide.class);
         registerGuide(GuesserGuide.class);
+        registerGuide(ConcretePowderGuide.class); // only if there is no concrete itself
     }
 
     public ArrayList<Pair<Class<? extends Guide>, Class<? extends Block>[]>> getGuides() {

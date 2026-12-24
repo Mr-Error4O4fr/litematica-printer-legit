@@ -6,10 +6,12 @@ import javax.annotation.Nonnull;
 import me.aleksilassila.litematica.printer.BlockHelper;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
 import me.aleksilassila.litematica.printer.guides.placement.FarmlandGuide;
+import me.aleksilassila.litematica.printer.legit.PrinterPlan;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 
 public class TillingGuide extends InteractionGuide
 {
@@ -35,12 +37,18 @@ public class TillingGuide extends InteractionGuide
 	@Override
 	public boolean canExecute(LocalPlayer player)
 	{
-        if (!super.canExecute(player))
+        if (standsOn(player) || !super.canExecute(player))
         {
             return false;
         }
 
 		return Arrays.stream(FarmlandGuide.TILLABLE_BLOCKS).anyMatch(b -> b == currentState.getBlock());
+	}
+
+	@Override
+	public boolean confirm(LocalPlayer player, BlockHitResult hit, PrinterPlan plan)
+	{
+		return !standsOn(player) && super.confirm(player, hit, plan);
 	}
 
 	@Override

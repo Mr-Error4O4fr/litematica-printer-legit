@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import me.aleksilassila.litematica.printer.BlockHelper;
 import me.aleksilassila.litematica.printer.Printer;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
 import me.aleksilassila.litematica.printer.config.Configs;
@@ -14,7 +15,10 @@ import me.aleksilassila.litematica.printer.mixin.BlockItemInvoker;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,6 +48,19 @@ abstract public class PlacementGuide extends Guide
 		return ItemUtils.getItemForBlock(this.state.world, this.state.blockPos, state, true);
 	}
 
+	/** A block that is already there can only be added to by its own item (slab, candle, snow, eggs, vines). */
+	public boolean canAddHere()
+	{
+		return currentState.canBeReplaced() || currentState.getBlock() == targetState.getBlock()
+				&& BlockHelper.takesMoreOfItsItem(currentState.getBlock());
+	}
+
+	@Override
+	public @Nullable Item missingItem(LocalPlayer player)
+	{
+		return canAddHere() ? super.missingItem(player) : null;
+	}
+
 	@Override
 	protected @Nonnull List<ItemStack> getRequiredItems()
 	{
@@ -53,17 +70,40 @@ abstract public class PlacementGuide extends Guide
 	@Override
 	public boolean canExecute(LocalPlayer player)
 	{
+		// A block is already there and its own item can't add to it: no placement would help, so don't
+		// simulate it again and again (e.g. a placed furnace that the schematic has lit)
+		if (!canAddHere())
+		{
+			return false;
+		}
+
         if (!super.canExecute(player))
         {
             return false;
         }
+
+		// Live coral without water next to it dies right away: wait until there is water
+		if (BlockHelper.isLiveCoralPlant(targetState.getBlock()) && !hasWater(state.world, state.blockPos))
+		{
+			return false;
+		}
+
+		// No buckets: they pour along their own ray, into slabs and stairs too, and lava starts fires
+		if (targetState.getBlock() instanceof LiquidBlock || targetState.getBlock() instanceof BubbleColumnBlock)
+		{
+			return false;
+		}
 
 		List<ItemStack> requiredItems = getRequiredItems();
         if (requiredItems.isEmpty() || requiredItems.stream().allMatch(i -> i.is(Items.AIR)))
         {
             return false;
         }
-//        if (!state.currentState.getMaterial().isReplaceable()) return false;
+		// Lily pads and frogspawn go on water by their own ray: a click on a block would be repeated forever
+		if (requiredItems.stream().anyMatch(i -> i.is(Items.LILY_PAD) || i.is(Items.FROGSPAWN)))
+		{
+			return false;
+		}
         return Configs.REPLACE_FLUIDS_SOURCE_BLOCKS.getBooleanValue()
                 || getProperty(state.currentState, LiquidBlock.LEVEL).orElse(1) != 0;
 	}
@@ -163,6 +203,23 @@ abstract public class PlacementGuide extends Guide
 	{
 		BlockState result = simulate(player, player.getMainHandItem(), hit, new float[]{yaw, pitch}, player.isShiftKeyDown());
 		return result != null && isAcceptable(result);
+	}
+
+	/** Water at this position or next to it, the same places vanilla coral looks at. */
+	private static boolean hasWater(Level world, BlockPos pos)
+	{
+		if (world.getFluidState(pos).is(FluidTags.WATER))
+		{
+			return true;
+		}
+		for (Direction direction : Direction.values())
+		{
+			if (world.getFluidState(pos.relative(direction)).is(FluidTags.WATER))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	protected static boolean canBeClicked(Level world, BlockPos pos)

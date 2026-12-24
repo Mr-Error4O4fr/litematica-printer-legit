@@ -6,6 +6,7 @@ import me.aleksilassila.litematica.printer.legit.PlanRequest;
 import me.aleksilassila.litematica.printer.legit.PrinterPlan;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.CoralPlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,8 +29,33 @@ abstract public class Guide extends BlockHelperImpl {
         this.targetState = state.targetState;
     }
 
+    /** Set while {@link #missingItem} asks whether this guide would fit if the item were there. */
+    private boolean assumeItem;
+
     protected boolean playerHasRightItem(LocalPlayer player) {
-        return getRequiredItemStackSlot(player) != -1;
+        return assumeItem || getRequiredItemStackSlot(player) != -1;
+    }
+
+    /** The item that alone keeps {@link #canExecute} from passing, or null. */
+    public @Nullable Item missingItem(LocalPlayer player) {
+        if (playerHasRightItem(player)) {
+            return null;
+        }
+        assumeItem = true;
+        try {
+            if (!canExecute(player)) {
+                return null;
+            }
+        } finally {
+            assumeItem = false;
+        }
+        Item missing = null; // tool lists go from best to worst: name the simplest one
+        for (ItemStack stack : getRequiredItems()) {
+            if (!stack.isEmpty()) {
+                missing = stack.getItem();
+            }
+        }
+        return missing;
     }
 
     protected int getSlotWithItem(LocalPlayer player, ItemStack itemStack) {

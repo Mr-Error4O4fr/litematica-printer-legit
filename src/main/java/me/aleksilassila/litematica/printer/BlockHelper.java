@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import com.google.common.collect.ImmutableMap;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.*;
@@ -66,6 +69,41 @@ abstract public class BlockHelper
 			}
 		}
 		return false;
+	}
+
+	/** The concrete powder that water turns into this concrete, or null. */
+	public static Block concretePowder(Block concrete)
+	{
+		Identifier id = BuiltInRegistries.BLOCK.getKey(concrete);
+		if (!id.getPath().endsWith("_concrete"))
+		{
+			return null;
+		}
+		Block powder = BuiltInRegistries.BLOCK.getValue(id.withSuffix("_powder"));
+		return powder instanceof ConcretePowderBlock ? powder : null;
+	}
+
+	/** The concrete item this concrete powder stands in for, or null. */
+	public static Item concreteFor(Item powder)
+	{
+		if (!(powder instanceof BlockItem item && item.getBlock() instanceof ConcretePowderBlock))
+		{
+			return null;
+		}
+		Identifier id = BuiltInRegistries.ITEM.getKey(powder);
+		return BuiltInRegistries.ITEM.getValue(id.withPath(path -> path.substring(0, path.length() - "_powder".length())));
+	}
+
+	/** Blocks that placing their own item on them changes: second slab, more layers, eggs, petals, another face. */
+	public static boolean takesMoreOfItsItem(Block block) {
+		return block instanceof SlabBlock || block instanceof SnowLayerBlock || block instanceof CandleBlock
+				|| block instanceof SeaPickleBlock || block instanceof TurtleEggBlock
+				|| block instanceof SegmentableBlock || block instanceof VineBlock || block instanceof MultifaceBlock;
+	}
+
+	/** Coral plants and fans that turn into dead coral out of water. */
+	public static boolean isLiveCoralPlant(Block block) {
+		return block instanceof CoralPlantBlock || block instanceof CoralFanBlock || block instanceof CoralWallFanBlock;
 	}
 
 	public static final Item[] SHOVEL_ITEMS = new Item[]{

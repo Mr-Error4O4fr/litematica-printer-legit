@@ -14,12 +14,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Skulls, signs and banners. Standing ones take their rotation (16 steps of 22.5 degrees) from the player's
+ * Skulls, signs (also hanging ones) and banners. Standing ones take their rotation (16 steps of 22.5 degrees) from the player's
  * yaw, so besides the normal aim points the guide looks for points on the clicked top face that lie exactly
  * in the needed yaw direction as seen from the eye. Whether a point really gives the right rotation is
  * decided by the placement simulation, which is why both possible conventions (yaw and yaw + 180) are tried.
@@ -32,6 +33,13 @@ public class RotatingBlockGuide extends GeneralPlacementGuide {
     @Override
     protected List<Direction> getPossibleSides() {
         Block block = state.targetState.getBlock();
+        if (block instanceof CeilingHangingSignBlock) {
+            return Collections.singletonList(Direction.UP);
+        }
+        if (block instanceof WallHangingSignBlock) {
+            // Hangs between the blocks at its sides and can be placed against any face that gives that
+            return Arrays.asList(Direction.values());
+        }
         if (block instanceof WallSkullBlock || block instanceof WallSignBlock || block instanceof WallBannerBlock) {
             Optional<Direction> side = getProperty(state.targetState, BlockStateProperties.HORIZONTAL_FACING)
                     .map(Direction::getOpposite);
@@ -39,6 +47,13 @@ public class RotatingBlockGuide extends GeneralPlacementGuide {
         }
 
         return Collections.singletonList(Direction.DOWN);
+    }
+
+    /** Under a full block a hanging sign only gets "attached" from a sneaking player. */
+    @Override
+    protected boolean getRequiresExplicitShift() {
+        return targetState.getBlock() instanceof CeilingHangingSignBlock
+                && targetState.getValue(BlockStateProperties.ATTACHED);
     }
 
     @Override
