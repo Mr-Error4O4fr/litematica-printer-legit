@@ -11,7 +11,7 @@
 > **not** to the original authors.
 
 A client-side Fabric mod for Minecraft 26.3 that places the blocks of a Litematica schematic for you, the way a player
-would: it turns your head onto each block and clicks it through the normal crosshair.
+would (thats the "Legit" Part: it turns your head onto each block and clicks it through the normal crosshair. 
 
 > [!WARNING]
 > Many servers forbid automatic building, **even if their anticheat reports nothing**. Use it only where it is allowed.
