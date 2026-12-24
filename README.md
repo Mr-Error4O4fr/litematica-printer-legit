@@ -17,6 +17,19 @@ would (thats the "Legit" Part): it turns your head onto each block and clicks it
 > Many servers forbid automatic building, **even if their anticheat reports nothing**. Use it only where it is allowed.
 > There is no guarantee against kicks or bans. You use it at your own risk.
 
+## Demo
+
+The printer builds a small temple around the player, seen in third person (F5): the head turns to every block, the
+camera stays still. Recorded on a local Purpur 26.3 server running GrimAC.
+
+### Turbo OFF (default)
+
+![Printing with turbo off](media/demo-turbo-off.gif)
+
+### Turbo ON
+
+![Printing with turbo on](media/demo-turbo-on.gif)
+
 ## What is different from the original
 
 Modified in December 2026. Compared to the original printer:
@@ -66,6 +79,8 @@ of Litematica's *Generic* tab (`M + C`), the other keys under *Hotkeys*.
 
 - Liquids are not placed, rails are sometimes incomplete.
 - While sprint-jumping past a wall, not every block is placed.
+- Now and then Grim rejects blocks placed against one the printer set just before (`AirLiquidPlace`). The printer
+  places them again.
 - Some schematic states can only be reached from another standpoint; walk around your build.
 
 ## Building
@@ -80,10 +95,6 @@ Original: Litematica Printer von **aleksilassila**, 26.x-Port von **sakura-ryoko
 Der Mod setzt die Blöcke eines Schematics wie ein Spieler: Kopf drehen, mit dem Fadenkreuz treffen, klicken. Er
 verbindet sich nur mit dem Minecraft-Server, auf dem du spielst (keine Telemetrie, keine Webanfragen). Auf vielen
 Servern ist automatisches Bauen verboten, auch wenn das Anticheat nichts meldet. Benutzung auf eigene Gefahr.
-
-![Demo of the original printer](printer_demo.gif)
-
-*Demo of the original printer.*
 
 ## License
 
