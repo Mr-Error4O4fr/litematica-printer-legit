@@ -5,13 +5,22 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SlabGuide extends GeneralPlacementGuide {
     public SlabGuide(SchematicBlockState state) {
         super(state);
+    }
+
+    /** A double slab starts as a single one; BlockReplacementGuide adds the second half. */
+    @Override
+    protected boolean isAcceptable(BlockState result) {
+        if (getProperty(targetState, SlabBlock.TYPE).orElse(null) == SlabType.DOUBLE
+                && currentState.getBlock() != targetState.getBlock() && result.getBlock() == targetState.getBlock()) {
+            return true;
+        }
+        return super.isAcceptable(result);
     }
 
     @Override
@@ -47,26 +56,4 @@ public class SlabGuide extends GeneralPlacementGuide {
         return resultList;
     }
 
-    @Override
-    protected Vec3 getHitModifier(Direction validSide) {
-        Direction requiredHalf = getRequiredHalf(state);
-        if (validSide.get2DDataValue() != -1) {
-            return new Vec3(0, requiredHalf.getStepY() * 0.25, 0);
-        } else {
-            return new Vec3(0, 0, 0);
-        }
-    }
-
-    private Direction getRequiredHalf(SchematicBlockState state) {
-        BlockState targetState = state.targetState;
-        BlockState currentState = state.currentState;
-
-        if (!currentState.hasProperty(SlabBlock.TYPE)) {
-            return targetState.getValue(SlabBlock.TYPE) == SlabType.TOP ? Direction.UP : Direction.DOWN;
-        } else if (currentState.getValue(SlabBlock.TYPE) != targetState.getValue(SlabBlock.TYPE)) {
-            return currentState.getValue(SlabBlock.TYPE) == SlabType.TOP ? Direction.DOWN : Direction.UP;
-        } else {
-            return Direction.DOWN;
-        }
-    }
 }

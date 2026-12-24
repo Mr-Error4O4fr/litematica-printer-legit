@@ -21,6 +21,12 @@ public class LightCandleGuide extends InteractionGuide {
         isLit = getProperty(currentState, BlockStateProperties.LIT).orElse(false);
     }
 
+    /** The effect comes from the item, so sneaking doesn't matter. */
+    @Override
+    protected boolean mustNotSneak() {
+        return false;
+    }
+
     @Override
     protected @Nonnull List<ItemStack> getRequiredItems() {
         return Collections.singletonList(new ItemStack(Items.FLINT_AND_STEEL));

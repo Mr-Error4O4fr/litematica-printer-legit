@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version '1.18.+'
+	id 'net.fabricmc.fabric-loom' version '1.18.4'
 	id 'maven-publish'
 }
 
@@ -30,9 +30,14 @@ dependencies {
 //	implementation "com.github.sakura-ryoko:litematica:${project.litematica_version}"
 
 	api fabricApi.module("fabric-api-base", project.fabric_api_version)
+	// For the turbo key in Minecraft's controls menu. Nested in the jar, so the mod also runs without Fabric API
+	implementation fabricApi.module("fabric-key-mapping-api-v1", project.fabric_api_version)
+	include fabricApi.module("fabric-key-mapping-api-v1", project.fabric_api_version)
+	include fabricApi.module("fabric-api-base", project.fabric_api_version)
 
 	compileOnly "com.terraformersmc:modmenu:${project.mod_menu_version}"
-//	runtimeOnly 'me.fallenbreath:mixin-auditor:0.2.0-u'
+	// Only in dev runs, not in the jar: checks that every mixin applies (task runClientMixinAudit)
+	runtimeOnly 'me.fallenbreath:mixin-auditor:0.3.0-u'
 }
 
 base {
@@ -46,16 +51,14 @@ base {
 }
 
 loom {
-//	def commonVmArgs = ['-Dmixin.debug.export=true', '-Dmixin.debug.countInjections=true']
-//	// [FEATURE] MIXIN_AUDITOR
-//	runs {
-//		def auditVmArgs = [*commonVmArgs, '-DmixinAuditor.audit=true']
-//		clientMixinAudit {
-//			client()
-//			vmArgs auditVmArgs
-//			ideConfigGenerated false
-//		}
-//	}
+	runs {
+		// Loads every mixin target at game init and exits: 0 = all mixins applied, 19 = failure
+		clientMixinAudit {
+			client()
+			vmArgs '-DmixinAuditor.audit=true', '-DmixinAuditor.when=game_init'
+			ideConfigGenerated false
+		}
+	}
 }
 
 processResources {
@@ -88,8 +91,8 @@ java {
 }
 
 jar {
-	from("LICENSE") {
-		rename { "${it}_${base.archivesName}"}
+	from("LICENSE.md") {
+		rename { "LICENSE_${base.archivesName.get()}.md" }
 	}
 }
 

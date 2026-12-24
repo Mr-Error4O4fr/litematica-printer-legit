@@ -2,17 +2,23 @@
   "schemaVersion": 1,
   "id": "litematica_printer",
   "version": "${mod_version}",
-  "name": "Litematica Printer",
+  "name": "Litematica Printer Legit",
 
-  "description": "A fork of Litematica that adds the missing printer functionality",
+  "description": "Unofficial fork of Litematica Printer (by aleksilassila): places the blocks of a schematic like a player would. Fork by MrError4O4, written with the help of Claude Code.",
   "authors": [
-    "aleksilassila"
+    "aleksilassila",
+    "Sakura Ryoko",
+    "MrError4O4"
+  ],
+  "contributors": [
+    "Claude Code (AI by Anthropic)"
   ],
   "contact": {
-    "homepage": "https://github.com/aleksilassila/litematica-printer",
-    "sources": "https://github.com/aleksilassila/litematica-printer"
+    "homepage": "https://github.com/Mr-Error4O4fr/litematica-printer-legit",
+    "sources": "https://github.com/Mr-Error4O4fr/litematica-printer-legit",
+    "issues": "https://github.com/Mr-Error4O4fr/litematica-printer-legit/issues"
   },
-  "license": "CC0-1.0",
+  "license": "AGPL-3.0",
   "icon": "assets/litematica-printer/icon.png",
 
   "environment": "client",
@@ -29,7 +35,8 @@
   "depends": {
     "minecraft": ">=26.3 <26.4",
     "malilib": ">=0.30.1- <0.31.0-",
-    "litematica": ">=0.29.0- <0.30.0-"
+    "litematica": ">=0.29.0- <0.30.0-",
+    "fabric-key-mapping-api-v1": "*"
   },
   "breaks": {
     "malilib": "<0.30.1-",

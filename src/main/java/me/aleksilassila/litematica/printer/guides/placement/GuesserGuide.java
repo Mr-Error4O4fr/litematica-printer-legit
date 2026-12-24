@@ -1,127 +1,22 @@
 package me.aleksilassila.litematica.printer.guides.placement;
 
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.config.Configs;
-import me.aleksilassila.litematica.printer.implementation.PrinterPlacementContext;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
-import javax.annotation.Nullable;
+import net.minecraft.world.level.block.state.properties.Property;
 
 /**
  * This is the placement guide that most blocks will use.
- * It will try to predict the correct player state for producing the right
- * blockState
- * by brute forcing the correct hit vector and look a direction.
+ * It tries every neighbour that can be clicked and every visible point on it, with the rotation a player
+ * would need for that point, until the game's own placement logic yields the right block state.
  */
 public class GuesserGuide extends GeneralPlacementGuide {
-    private PrinterPlacementContext contextCache = null;
-
-    protected static Direction[] directionsToTry = new Direction[]{
-            Direction.NORTH,
-            Direction.SOUTH,
-            Direction.EAST,
-            Direction.WEST,
-            Direction.UP,
-            Direction.DOWN
-    };
-    protected static Vec3[] hitVecsToTry = new Vec3[]{
-            new Vec3(-0.25, -0.25, -0.25),
-            new Vec3(+0.25, -0.25, -0.25),
-            new Vec3(-0.25, +0.25, -0.25),
-            new Vec3(-0.25, -0.25, +0.25),
-            new Vec3(+0.25, +0.25, -0.25),
-            new Vec3(-0.25, +0.25, +0.25),
-            new Vec3(+0.25, -0.25, +0.25),
-            new Vec3(+0.25, +0.25, +0.25),
-    };
-
     public GuesserGuide(SchematicBlockState state) {
         super(state);
-    }
-
-    @Nullable
-    @Override
-    public PrinterPlacementContext getPlacementContext(LocalPlayer player) {
-        if (contextCache != null && !Configs.PRINT_DEBUG.getBooleanValue())
-            return contextCache;
-
-        // First, try air placement if enabled
-        boolean printInAir = Configs.PRINT_IN_AIR.getBooleanValue();
-        if (printInAir && !getRequiresSupport()) {
-            ItemStack requiredItem = getRequiredItem(player).orElse(ItemStack.EMPTY);
-            int slot = getRequiredItemStackSlot(player);
-
-            if (slot != -1) {
-                // Try different directions to find a successful placement
-                for (Direction side : directionsToTry) {
-                    Vec3 hitVec = Vec3.atCenterOf(state.blockPos);
-                    BlockHitResult hitResult = new BlockHitResult(hitVec, side.getOpposite(), state.blockPos, false);
-
-                    boolean requiresShift = getRequiresExplicitShift() || isInteractive(state.world.getBlockState(state.blockPos.relative(side.getOpposite())).getBlock());
-                    PrinterPlacementContext context = new PrinterPlacementContext(player, hitResult, requiredItem, slot, null, requiresShift);
-                    BlockState result = getRequiredItemAsBlock(player)
-                            .orElse(targetState.getBlock())
-                            .getStateForPlacement(context);
-
-                    if (result != null && (statesEqual(result, targetState) || correctChestPlacement(targetState, result))) {
-                        contextCache = context;
-                        return context;
-                    }
-                }
-            }
-        }
-
-        ItemStack requiredItem = getRequiredItem(player).orElse(ItemStack.EMPTY);
-        int slot = getRequiredItemStackSlot(player);
-
-        if (slot == -1)
-            return null;
-
-        for (Direction lookDirection : directionsToTry) {
-            for (Direction side : directionsToTry) {
-                BlockPos neighborPos = state.blockPos.relative(side);
-                BlockState neighborState = state.world.getBlockState(neighborPos);
-                boolean requiresShift = getRequiresExplicitShift() || isInteractive(neighborState.getBlock());
-
-                if (!canBeClicked(state.world, neighborPos) || // Handle unclickable grass for example
-                        neighborState.canBeReplaced())
-                    continue;
-
-                Vec3 hitVec = Vec3.atCenterOf(state.blockPos)
-                        .add(Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(0.5));
-
-                for (Vec3 hitVecToTry : hitVecsToTry) {
-                    Vec3 multiplier = Vec3.atLowerCornerOf(side.getUnitVec3i());
-                    multiplier = new Vec3(multiplier.x == 0 ? 1 : 0, multiplier.y == 0 ? 1 : 0,
-                            multiplier.z == 0 ? 1 : 0);
-
-                    BlockHitResult hitResult = new BlockHitResult(hitVec.add(hitVecToTry.multiply(multiplier)),
-                            side.getOpposite(), neighborPos, false);
-                    PrinterPlacementContext context = new PrinterPlacementContext(player, hitResult, requiredItem, slot,
-                            lookDirection, requiresShift);
-                    BlockState result = getRequiredItemAsBlock(player)
-                            .orElse(targetState.getBlock())
-                            .getStateForPlacement(context); // FIXME torch shift clicks another torch and getPlacementState
-                    // is the clicked block, which is true
-
-                    if (result != null
-                            && (statesEqual(result, targetState) || correctChestPlacement(targetState, result))) {
-                        contextCache = context;
-                        return context;
-                    }
-                }
-            }
-        }
-
-        return null;
     }
 
     @Override
@@ -132,7 +27,38 @@ public class GuesserGuide extends GeneralPlacementGuide {
         return super.canExecute(player);
     }
 
-    private boolean correctChestPlacement(BlockState targetState, BlockState result) {
+    /**
+     * Properties a placed block never has right away: the world sets them (powered), or CycleStateGuide
+     * clicks them into place afterwards (repeater delay, comparator mode, note, open).
+     */
+    private static final Property<?>[] SET_AFTER_PLACING = {
+            BlockStateProperties.POWERED, BlockStateProperties.DELAY, BlockStateProperties.MODE_COMPARATOR,
+            BlockStateProperties.NOTE, BlockStateProperties.OPEN
+    };
+
+    @Override
+    protected boolean isAcceptable(BlockState result) {
+        return statesEqual(result, targetState) || correctChestPlacement(targetState, result)
+                || statesEqual(stripped(result), stripped(targetState));
+    }
+
+    /** The state with all SET_AFTER_PLACING properties at their defaults; the guide's own statesEqual still applies. */
+    private static BlockState stripped(BlockState state) {
+        BlockState defaults = state.getBlock().defaultBlockState();
+        for (Property<?> property : SET_AFTER_PLACING) {
+            if (state.hasProperty(property)) {
+                state = copy(state, defaults, property);
+            }
+        }
+        return state;
+    }
+
+    private static <T extends Comparable<T>> BlockState copy(BlockState state, BlockState from, Property<T> property) {
+        return state.setValue(property, from.getValue(property));
+    }
+
+    /** A half of a double chest may be placed single; the second half connects to it later. */
+    static boolean correctChestPlacement(BlockState targetState, BlockState result) {
         if (targetState.hasProperty(ChestBlock.TYPE) && result.hasProperty(ChestBlock.TYPE)
                 && result.getValue(ChestBlock.FACING) == targetState.getValue(ChestBlock.FACING)) {
             ChestType targetChestType = targetState.getValue(ChestBlock.TYPE);

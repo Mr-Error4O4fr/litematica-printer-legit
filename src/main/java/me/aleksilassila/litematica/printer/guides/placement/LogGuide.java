@@ -12,6 +12,7 @@ import me.aleksilassila.litematica.printer.config.Configs;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 
@@ -46,6 +47,20 @@ public class LogGuide extends GeneralPlacementGuide
 		}
 
 		return super.getRequiredItems();
+	}
+
+	/** First step: the unstripped log with the right axis, LogStrippingGuide strips it afterwards. */
+	@Override
+	protected boolean isAcceptable(BlockState result)
+	{
+		for (Block log : BlockHelper.STRIPPED_BLOCKS.keySet())
+		{
+			if (targetState.getBlock() == BlockHelper.STRIPPED_BLOCKS.get(log) && result.is(log))
+			{
+				return getProperty(result, RotatedPillarBlock.AXIS).equals(getProperty(targetState, RotatedPillarBlock.AXIS));
+			}
+		}
+		return super.isAcceptable(result);
 	}
 
 	@Override

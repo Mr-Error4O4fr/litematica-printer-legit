@@ -8,6 +8,7 @@ import me.aleksilassila.litematica.printer.SchematicBlockState;
 import me.aleksilassila.litematica.printer.guides.placement.FarmlandGuide;
 
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 
 public class TillingGuide extends InteractionGuide
@@ -15,6 +16,20 @@ public class TillingGuide extends InteractionGuide
 	public TillingGuide(SchematicBlockState state)
 	{
 		super(state);
+	}
+
+	/** The effect comes from the item, so sneaking doesn't matter. */
+	@Override
+	protected boolean mustNotSneak()
+	{
+		return false;
+	}
+
+	/** HoeItem.useOn does nothing on the bottom face. */
+	@Override
+	protected boolean faceAllowed(Direction face)
+	{
+		return face != Direction.DOWN;
 	}
 
 	@Override

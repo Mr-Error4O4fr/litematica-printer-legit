@@ -4,10 +4,18 @@
   "package": "me.aleksilassila.litematica.printer.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "BlockItemInvoker",
+    "CameraMixin",
+    "ClientPacketListenerMixin",
     "ConfigsMixin",
     "GuiConfigsMixin",
+    "FirstPersonHandsMixin",
     "InputHandlerMixin",
-    "PlayerMoveC2SPacketMixin"
+    "KeyboardInputMixin",
+    "LocalPlayerAccessor",
+    "MinecraftInvoker",
+    "MinecraftMixin",
+    "MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

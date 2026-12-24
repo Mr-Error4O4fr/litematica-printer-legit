@@ -1,38 +1,46 @@
 package me.aleksilassila.litematica.printer.guides.placement;
 
-import me.aleksilassila.litematica.printer.Printer;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.config.Configs;
-import me.aleksilassila.litematica.printer.implementation.PrinterPlacementContext;
+import me.aleksilassila.litematica.printer.legit.Aim;
+import me.aleksilassila.litematica.printer.legit.AimSearch;
+import me.aleksilassila.litematica.printer.legit.PlanRequest;
+import me.aleksilassila.litematica.printer.legit.PrintSettings;
+import me.aleksilassila.litematica.printer.legit.PrinterPlan;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * An old school guide where there are defined specific conditions
- * for player state depending on the block being placed.
+ * Places a block by clicking one of its neighbours. Subclasses restrict which neighbours may be clicked
+ * ({@link #getPossibleSides}) and what result is acceptable; the orientation itself is not faked anymore.
+ * For every visible point on every allowed neighbour face the guide computes the rotation a player would
+ * need, casts the vanilla crosshair ray and simulates the placement with exactly that rotation. The first
+ * candidate (least turning, most central) that yields the wanted state becomes the plan. If none does, the
+ * block is skipped and tried again later, maybe from another position.
  */
 public class GeneralPlacementGuide extends PlacementGuide {
+    private static final double ROBUST_OFFSET = 0.07;
+    private static final float[][] ROTATION_OFFSETS = {{1.5F, 0}, {-1.5F, 0}, {0, 1.5F}, {0, -1.5F}};
+
     public GeneralPlacementGuide(SchematicBlockState state) {
         super(state);
     }
 
     protected List<Direction> getPossibleSides() {
         return Arrays.asList(Direction.values());
-    }
-
-    protected Optional<Direction> getLookDirection() {
-        return Optional.empty();
     }
 
     protected boolean getRequiresSupport() {
@@ -43,129 +51,122 @@ public class GeneralPlacementGuide extends PlacementGuide {
         return false;
     }
 
-    protected Vec3 getHitModifier(Direction validSide) {
-        return new Vec3(0, 0, 0);
+    /** Clicking only works without sneaking (e.g. adding a candle: sneaking disables the replacement). */
+    protected boolean mustNotSneak() {
+        return false;
     }
 
-    private Optional<Direction> getValidSide(SchematicBlockState state) {
-        boolean printInAir = Configs.PRINT_IN_AIR.getBooleanValue();
-
-        List<Direction> sides = getPossibleSides();
-
-        if (sides.isEmpty()) {
-            return Optional.empty();
-        }
-
-        if (printInAir && !getRequiresSupport()) {
-            // When printInAir is enabled, we can place directly without support
-            // But we should still respect the intended orientation for directional blocks
-            // Check if we have specific sides defined by the subclass (like for logs)
-            if (!sides.isEmpty()) {
-                // Use the first available side from the specific sides (e.g., axis-specific for logs)
-                return Optional.of(sides.get(0));
-            } else {
-                // Fallback to UP if no specific sides are defined
-                return Optional.of(Direction.UP);
-            }
-        }
-
-        List<Direction> validSides = new ArrayList<>();
-        for (Direction side : sides) {
-            SchematicBlockState neighborState = state.offset(side);
-
-            if (getProperty(neighborState.currentState, SlabBlock.TYPE).orElse(null) == SlabType.DOUBLE) {
-                validSides.add(side);
-                continue;
-            }
-
-            if (canBeClicked(neighborState.world, neighborState.blockPos) && // Handle unclickable grass for example
-                    !neighborState.currentState.canBeReplaced())
-                validSides.add(side);
-        }
-
-        for (Direction validSide : validSides) {
-            if (!isInteractive(state.offset(validSide).currentState.getBlock())) {
-                return Optional.of(validSide);
-            }
-        }
-
-        return validSides.isEmpty() ? Optional.empty() : Optional.of(validSides.getFirst());
+    /** Extra aim points for a clicked face, for blocks that need a specific yaw. */
+    protected void addExtraPoints(List<AimSearch.Candidate> out, LocalPlayer player, BlockPos clicked, BlockState clickedState,
+                                  Direction face, boolean sneak, PlanRequest request) {
     }
 
-    protected boolean getUseShift(SchematicBlockState state) {
-        if (getRequiresExplicitShift())
-            return true;
-
-        Direction clickSide = getValidSide(state).orElse(null);
-        if (clickSide == null)
-            return false;
-        return isInteractive(state.offset(clickSide).currentState.getBlock());
-    }
-
-    private Optional<Vec3> getHitVector(SchematicBlockState state) {
-        boolean printInAir = Configs.PRINT_IN_AIR.getBooleanValue();
-
-        if (printInAir && !getRequiresSupport()) {
-            // For air placement, target the center of the target block position
-            return Optional.of(Vec3.atCenterOf(state.blockPos));
+    protected List<AimSearch.Candidate> getCandidates(LocalPlayer player, PlanRequest request) {
+        List<AimSearch.Candidate> candidates = new ArrayList<>();
+        boolean anySupport = false;
+        for (Direction side : getPossibleSides()) {
+            BlockPos clicked = state.blockPos.relative(side);
+            BlockState clickedState = state.world.getBlockState(clicked);
+            if (!canBeClicked(state.world, clicked) || clickedState.canBeReplaced()) {
+                continue; // e.g. grass, which would be replaced instead of clicked
+            }
+            anySupport = true;
+            Direction face = side.getOpposite();
+            boolean sneak = getRequiresExplicitShift() || isInteractive(clickedState.getBlock());
+            AimSearch.addFace(candidates, player, clicked, clickedState, face, sneak, request);
+            addExtraPoints(candidates, player, clicked, clickedState, face, sneak, request);
         }
 
-        return getValidSide(state).map(side -> Vec3.atCenterOf(state.blockPos)
-                .add(Vec3.atLowerCornerOf(side.getUnitVec3i()).scale(0.5))
-                .add(getHitModifier(side)));
+        if (PrintSettings.airPlace() && !getRequiresSupport()) {
+            addAirCandidate(candidates);
+        } else if (!anySupport) {
+            request.note(PlanRequest.SkipReason.NO_SUPPORT);
+        }
+        candidates.sort(Comparator.comparingDouble(AimSearch.Candidate::cost));
+        return candidates;
     }
 
     @Nullable
-    public PrinterPlacementContext getPlacementContext(LocalPlayer player) {
-        try {
-            Optional<Direction> validSide = getValidSide(state);
-            Optional<Vec3> hitVec = getHitVector(state);
-            Optional<ItemStack> requiredItem = getRequiredItem(player);
-            int requiredSlot = getRequiredItemStackSlot(player);
-
-            if (validSide.isEmpty() || hitVec.isEmpty() || requiredItem.isEmpty() || requiredSlot == -1)
-                return null;
-
-            Optional<Direction> lookDirection = getLookDirection();
-            boolean requiresShift = getUseShift(state);
-
-            boolean printInAir = Configs.PRINT_IN_AIR.getBooleanValue();
-            BlockHitResult blockHitResult;
-
-            if (printInAir && !getRequiresSupport()) {
-                // For air placement, target the block position directly
-                // Use a hit side that allows the block to maintain its intended orientation
-                // The specific side depends on the block type and its intended orientation
-                Direction hitSide = validSide.get().getOpposite(); // Use the opposite of the valid side to maintain orientation
-
-                // For pillar blocks like logs, we need to be more specific about the hit side
-                if (targetState.hasProperty(RotatedPillarBlock.AXIS)) {
-                    // For pillar blocks, use a side perpendicular to the intended axis
-                    Direction.Axis axis = targetState.getValue(RotatedPillarBlock.AXIS);
-                    if (axis == Direction.Axis.Y) {
-                        hitSide = Direction.DOWN; // vertical log - hit from above
-                    } else if (axis == Direction.Axis.X) {
-                        hitSide = Direction.WEST; // horizontal log along X - hit from West/East side
-                    } else { // Z axis
-                        hitSide = Direction.NORTH; // horizontal log along Z - hit from North/South side
-                    }
-                } else {
-                    // For non-pillars, use DOWN as default to place normally
-                    hitSide = Direction.DOWN;
-                }
-
-                blockHitResult = new BlockHitResult(hitVec.get(), hitSide, state.blockPos, false);
-            } else {
-                blockHitResult = new BlockHitResult(hitVec.get(), validSide.get().getOpposite(),
-                        state.blockPos.relative(validSide.get()), false);
-            }
-
-            return new PrinterPlacementContext(player, blockHitResult, requiredItem.get(), requiredSlot,
-                    lookDirection.orElse(null), requiresShift);
-        } catch (Exception e) {
-            Printer.LOGGER.error("getPlacementContext(): Exception caught: {}", e.getMessage());
-            //e.printStackTrace();
+    @Override
+    public PrinterPlan plan(LocalPlayer player, PlanRequest request) {
+        Optional<ItemStack> requiredItem = getRequiredItem(player);
+        int slot = getRequiredItemStackSlot(player);
+        if (requiredItem.isEmpty() || slot == -1) {
+            request.note(PlanRequest.SkipReason.NO_ITEM);
             return null;
         }
+        if (mustNotSneak() && isUserSneaking()) {
+            request.note(PlanRequest.SkipReason.MUST_NOT_SNEAK);
+            return null;
+        }
+
+        for (AimSearch.Candidate candidate : getCandidates(player, request)) {
+            AimSearch.Resolved resolved = AimSearch.resolve(player, candidate, request);
+            if (resolved == null) {
+                continue;
+            }
+            float[] rotation = new float[]{resolved.yaw(), resolved.pitch()};
+            BlockState result = simulate(player, requiredItem.get(), resolved.hit(), rotation, resolved.sneakState());
+            if (result == null) {
+                request.note(PlanRequest.SkipReason.CANNOT_PLACE);
+                continue;
+            }
+            if (!isAcceptable(result)) {
+                request.note(PlanRequest.SkipReason.WRONG_RESULT);
+                continue;
+            }
+            if (request.fixedHit == null && !isRobust(player, requiredItem.get(), resolved)) {
+                request.note(PlanRequest.SkipReason.WRONG_RESULT);
+                continue; // too close to a boundary (half of a slab, facing sector), the real click could land on the other side
+            }
+            return new PrinterPlan(this, state.blockPos, resolved.hit(), candidate.point(), candidate.sneak(),
+                    mustNotSneak(), slot, requiredItem.get());
+        }
+        return null;
+    }
+
+    /**
+     * The real crosshair lands within a few hundredths of a block of the aim point (mouse grid, settle
+     * tolerance, movement). The result must not change there, neither for a slightly moved hit point nor
+     * for a slightly different rotation.
+     */
+    private boolean isRobust(LocalPlayer player, ItemStack item, AimSearch.Resolved resolved) {
+        BlockHitResult hit = resolved.hit();
+        float[] rotation = {resolved.yaw(), resolved.pitch()};
+        for (Vec3 point : Aim.nearbyOnFace(hit.getLocation(), hit.getDirection(), ROBUST_OFFSET)) {
+            BlockHitResult moved = new BlockHitResult(point, hit.getDirection(), hit.getBlockPos(), false);
+            BlockState result = simulate(player, item, moved, rotation, resolved.sneakState());
+            if (result == null || !isAcceptable(result)) {
+                return false;
+            }
+        }
+        for (float[] offset : ROTATION_OFFSETS) {
+            float[] turned = {resolved.yaw() + offset[0], Math.max(-90.0F, Math.min(90.0F, resolved.pitch() + offset[1]))};
+            BlockState result = simulate(player, item, hit, turned, resolved.sneakState());
+            if (result == null || !isAcceptable(result)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isUserSneaking() {
+        return Minecraft.getInstance().options.keyShift.isDown();
+    }
+
+    /** Fast mode only: clicking the target position itself, which a real crosshair can't do. */
+    private void addAirCandidate(List<AimSearch.Candidate> candidates) {
+        List<Direction> sides = getPossibleSides();
+        if (sides.isEmpty()) {
+            return;
+        }
+        Direction hitSide;
+        if (targetState.hasProperty(RotatedPillarBlock.AXIS)) {
+            Direction.Axis axis = targetState.getValue(RotatedPillarBlock.AXIS);
+            hitSide = axis == Direction.Axis.Y ? Direction.DOWN : axis == Direction.Axis.X ? Direction.WEST : Direction.NORTH;
+        } else {
+            hitSide = Direction.DOWN;
+        }
+        candidates.add(new AimSearch.Candidate(state.blockPos, hitSide, Vec3.atCenterOf(state.blockPos), false, 1000));
     }
 }

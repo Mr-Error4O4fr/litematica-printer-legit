@@ -32,8 +32,6 @@ import fi.dy.masa.litematica.world.WorldSchematic;
 @Mixin(LocalPlayer.class)
 public class MixinClientPlayerEntity extends AbstractClientPlayer
 {
-	@Unique
-	private static boolean didCheckForUpdates = false;
 	@Final
 	@Shadow
 	protected Minecraft minecraft;
@@ -46,52 +44,18 @@ public class MixinClientPlayerEntity extends AbstractClientPlayer
 		super(world, profile);
 	}
 
-	@Inject(at = @At("TAIL"), method = "tick")
-	public void tick(CallbackInfo ci)
-	{
-		LocalPlayer clientPlayer = (LocalPlayer) (Object) this;
-
-		if (!didCheckForUpdates)
-		{
-			didCheckForUpdates = true;
-//            checkForUpdates();
-		}
-
-		if (LitematicaMixinMod.printer == null || LitematicaMixinMod.printer.player != clientPlayer)
-		{
-			Printer.printDebug("Initializing printer, player: {}, client: {}", clientPlayer, minecraft);
-			LitematicaMixinMod.printer = new Printer(minecraft, clientPlayer);
-		}
-
-		// Dirty optimization
-		boolean didFindPlacement = true;
-		for (int i = 0; i < 10; i++)
-		{
-			if (didFindPlacement)
-			{
-				didFindPlacement = LitematicaMixinMod.printer.onGameTick();
-			}
-			LitematicaMixinMod.printer.actionHandler.onGameTick();
-		}
-	}
-
-//    @Unique
-//    public void checkForUpdates() {
-//        new Thread(() -> {
-//            String version = UpdateChecker.version;
-//            String newVersion = UpdateChecker.getPrinterVersion();
-//
-//            Printer.printDebug("Current version: [{}], detected version [{}]", version, newVersion);
-//
-//            if (!version.equals(newVersion)) {
-//                minecraft.gui.getChat().addClientSystemMessage(Component.literal("New version of Litematica Printer available in https://github.com/aleksilassila/litematica-printer/releases"));
-//            }
-//        }).start();
-//    }
+	// The printer no longer ticks here: it runs in Minecraft.handleKeybinds (see mixin.MinecraftMixin),
+	// before the movement packet of the tick, like a player's own clicks.
 
 	@Inject(method = "openTextEdit", at = @At("HEAD"), cancellable = true)
 	public void openEditSignScreen(SignBlockEntity sign, SignTextSlot slot, CallbackInfo ci)
 	{
+		// Only while printing: otherwise the player would send somebody else's sign text without seeing it
+		if (LitematicaMixinMod.printer == null || !LitematicaMixinMod.printer.isPrintingEnabled())
+		{
+			return;
+		}
+
 		getTargetSignEntity(sign).ifPresent(signBlockEntity ->
 		                                    {
 												List<Component> text = signBlockEntity.getText(slot).getMessages(false);

@@ -1,8 +1,9 @@
 package me.aleksilassila.litematica.printer.guides;
 
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.actions.Action;
 import me.aleksilassila.litematica.printer.implementation.BlockHelperImpl;
+import me.aleksilassila.litematica.printer.legit.PlanRequest;
+import me.aleksilassila.litematica.printer.legit.PrinterPlan;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -10,7 +11,9 @@ import net.minecraft.world.level.block.CoralPlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.BlockHitResult;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,7 +67,23 @@ abstract public class Guide extends BlockHelperImpl {
         return !statesEqual(targetState, currentState);
     }
 
-    abstract public @Nonnull List<Action> execute(LocalPlayer player);
+    /**
+     * Plans the click from where the player is now, or returns null (the reason goes into {@code request}).
+     * Only called when {@link #canExecute} passed.
+     */
+    public @Nullable PrinterPlan plan(LocalPlayer player, PlanRequest request) {
+        return null;
+    }
+
+    /** Last check right before the click, with the real crosshair result and the player's real state. */
+    public boolean confirm(LocalPlayer player, BlockHitResult hit, PrinterPlan plan) {
+        return true;
+    }
+
+    /** Whether this click still gives the wanted block with another view (yaw, pitch). */
+    public boolean sameWithView(LocalPlayer player, BlockHitResult hit, PrinterPlan plan, float yaw, float pitch) {
+        return true;
+    }
 
     abstract protected @Nonnull List<ItemStack> getRequiredItems();
 
@@ -98,6 +117,10 @@ abstract public class Guide extends BlockHelperImpl {
         loop:
         for (Property<?> property : state1.getProperties()) {
             if (property == BlockStateProperties.WATERLOGGED && !(state1.getBlock() instanceof CoralPlantBlock)) {
+                continue;
+            }
+            // Signal strength is set by the world (daylight, redstone), never by the player
+            if (property == BlockStateProperties.POWER) {
                 continue;
             }
 

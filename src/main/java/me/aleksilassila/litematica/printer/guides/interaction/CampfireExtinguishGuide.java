@@ -23,6 +23,13 @@ public class CampfireExtinguishGuide extends InteractionGuide
 		isLit = getProperty(currentState, CampfireBlock.LIT).orElse(false);
 	}
 
+	/** The effect comes from the item, so sneaking doesn't matter. */
+	@Override
+	protected boolean mustNotSneak()
+	{
+		return false;
+	}
+
 	@Override
 	public boolean canExecute(LocalPlayer player)
 	{

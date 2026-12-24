@@ -1,94 +1,90 @@
-# Litematica Printer
+# Litematica Printer Legit
 
-![GitHub issues](https://img.shields.io/github/issues-raw/aleksilassila/litematica-printer)
-![GitHub pull requests](https://img.shields.io/github/issues-pr-raw/aleksilassila/litematica-printer)
-![GitHub all releases](https://img.shields.io/github/downloads/aleksilassila/litematica-printer/total)
-![GitHub Repo stars](https://img.shields.io/github/stars/aleksilassila/litematica-printer)
+> **This is an unofficial fork by [MrError4O4](https://github.com/Mr-Error4O4fr).**
+> Most of the changes were written with the help of **Claude Code**, Anthropic's AI coding tool.
+>
+> - Original mod: [Litematica Printer](https://github.com/aleksilassila/litematica-printer) by **aleksilassila**
+> - Base of this fork (Minecraft 26.x port): [sakura-ryoko/litematica-printer](https://github.com/sakura-ryoko/litematica-printer)
+> - Litematica and MaLiLib: **maruohon** ([Litematica](https://github.com/maruohon/litematica)), 26.x versions by **sakura-ryoko**
+>
+> Please report problems with this fork [here](https://github.com/Mr-Error4O4fr/litematica-printer-legit/issues),
+> **not** to the original authors.
 
-This extension adds printing functionality for [Litematica fabric](https://github.com/maruohon/litematica). Printer
-allows players to build big structures more quickly by automatically placing the correct blocks around you.
+A client-side Fabric mod for Minecraft 26.3 that places the blocks of a Litematica schematic for you, the way a player
+would: it turns your head onto each block and clicks it through the normal crosshair.
 
-![Demo](printer_demo.gif)
+> [!WARNING]
+> Many servers forbid automatic building, **even if their anticheat reports nothing**. Use it only where it is allowed.
+> There is no guarantee against kicks or bans. You use it at your own risk.
+
+## What is different from the original
+
+Modified in December 2026. Compared to the original printer:
+
+- **Places like a player.** Smooth turning on the mouse sensitivity grid, only faces the crosshair really hits, real
+  sneaking, no air placement, a small reach margin, at most one block per tick, vanilla packet order.
+- **Silent rotation.** Only your head turns (what the server and others see), your camera stays with your mouse.
+- **Turbo.** Up to 20 blocks per second. The key is in Minecraft's own controls menu (unbound by default).
+- **Works while walking**, and can fetch items from your inventory into the hotbar.
+- **Fixes:** double slabs are built, the daylight detector is no longer toggled by accident.
+- **Signs** are only filled with the schematic's text while printing is active.
+- **Removed:** the unused update checker.
+
+It was tested against [GrimAC](https://github.com/GrimAnticheat/Grim) 2.3.75 on a local Purpur 26.3 test server
+without alerts or setbacks. Other anticheats and other server setups are **not** tested.
+
+## Privacy and safety
+
+The mod talks only to the Minecraft server you are playing on. It makes no web requests, has no telemetry and reads or
+writes no files of its own (settings are stored in Litematica's config).
 
 ## Installation
 
-1. Download and install [Fabric](https://fabricmc.net/use/installer/) if you haven't already.
-2. Download the latest Litematica Printer release for your Minecraft version from the
-   [releases page](https://github.com/aleksilassila/litematica-printer/releases) (The files can be found under
-   "assets").
-3. Download [Litematica + MaLiLib](https://www.curseforge.com/minecraft/mc-mods/litematica)
-   and [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api/) (≠ Fabric).
-4. Place the downloaded .jar files in your `mods/` folder.
+1. Install [Fabric](https://fabricmc.net/use/installer/) for Minecraft 26.3 (needs Java 25).
+2. Put these into your `mods/` folder:
+   - MaLiLib 0.30.x (0.30.1 or newer) and Litematica 0.29.x
+   - the jar from this repository's [Releases](https://github.com/Mr-Error4O4fr/litematica-printer-legit/releases)
+3. Do **not** install the original Litematica Printer next to it.
 
-[If this is the first fabric mod you are installing, here's an informative video on how to install Fabric mods.](https://www.youtube.com/watch?v=x7gmfib4gHg)
+## Usage
 
-## How To Use
+Load a schematic with Litematica, then press `CAPS_LOCK` to toggle printing or hold `V`. The settings are at the bottom
+of Litematica's *Generic* tab (`M + C`), the other keys under *Hotkeys*.
 
-Using the printer is straightforward: You can toggle the feature by pressing `CAPS_LOCK` by default. To configure
-variables such as
-printing speed and range, open Litematica's settings by pressing `M + C` and navigate to "Generic" tab. Printer's
-configuration can be
-found at the bottom of the page. You can also rebind the printing toggle under "Hotkeys" tab. Holding down `V` by
-default will also
-print regardless if the printer is toggled on or off.
+| Option | Default | What it does |
+|---|---|---|
+| `legitMode` | on | Place like a player. Off = fast mode without the human limits (anticheats may reject it) |
+| `turbo` | off | One block per tick. Spectators can tell this is not a human |
+| `silentRotation` | on | Only the head turns, the camera stays with the mouse |
+| `rotate` | on | Off: never turn, only place where your own crosshair points |
+| `placeDelayTicks` | 3 | Minimum ticks between two clicks |
+| `printingRange` | 4.5 | Maximum distance from the eye to the clicked point |
+| `hotbarOnly` | off | Never swap items from the inventory |
+| `interactBlocks` | on | Allow clicking existing blocks (repeater delay, note blocks, candles, ...) |
 
-## Issues
+## Known limitations
 
-If you have issues with the printer, **do not** bother the original creator of
-Litematica (maruohon) with them. Contact me instead. Feature requests or bugs can
-be reported via [GitHub issues](https://github.com/aleksilassila/litematica-printer/issues),
-or in [Discord](https://discord.gg/enypPQh6pz). I'll try to keep a todo list of things
-I'm planning to implement and fix, so please look for duplicates there first.
+- Liquids are not placed, rails are sometimes incomplete.
+- While sprint-jumping past a wall, not every block is placed.
+- Some schematic states can only be reached from another standpoint; walk around your build.
 
-Before creating an issue, make sure you are using the latest version of the mod.
-To make fixing bugs easier, include the following information in your issue:
+## Building
 
-- Minecraft version
-- Litematica version
-- Printer version
-- Detailed description of how to reproduce the issue
-- If you can, any additional information, such as error logs, screenshots or **the incorrectly printed schematics**.
+With JDK 25: `./gradlew build`. The jar is written to `build/libs/`.
 
-### List of know issues
+## Deutsch
 
-Currently, the following features are still broken or missing:
+Inoffizieller Fork von **MrError4O4**, größtenteils mit Hilfe von **Claude Code** (KI von Anthropic) entstanden.
+Original: Litematica Printer von **aleksilassila**, 26.x-Port von **sakura-ryoko**, Litematica von **maruohon**.
 
-- Placing liquids (printing **in** liquids works though)
-- Printing without support directly in air (printInAir)
-- Current algorithm for placing rails isn't perfect,
-  sometimes it can't place all the rails (to avoid placing anything incorrectly).
-- Legit mode? (for anticheats)
+Der Mod setzt die Blöcke eines Schematics wie ein Spieler: Kopf drehen, mit dem Fadenkreuz treffen, klicken. Er
+verbindet sich nur mit dem Minecraft-Server, auf dem du spielst (keine Telemetrie, keine Webanfragen). Auf vielen
+Servern ist automatisches Bauen verboten, auch wenn das Anticheat nichts meldet. Benutzung auf eigene Gefahr.
 
-Also, I have decided that features that fix existing builds,
-such as automatic excavation or correcting incorrectly placed blocks are out of the scope of this mod.
+![Demo of the original printer](printer_demo.gif)
 
-## Building and Contributing
+*Demo of the original printer.*
 
-Each Minecraft version has its own submodule, that has the default fabric mod development tasks
-and contains the version-specific code. To reduce the amount of work I have to do to make
-it work for multiple Minecraft versions, I created this hacky gradle script that copies the
-common code over to the other version implementations. Currently, the script copies everything,
-except `implementation/` folder, which should therefore be the only places containing any
-version specific code.
+## License
 
-If you want to make changes to the mod, I would recommend you to first implement them for
-the latest Minecraft version (1.19), and then running the `syncImplementations` gradle task,
-found **in the same subproject** as your changes, to copy the common code of that submodule
-to the other implementations. After that you will only have to write / copy manually
-the version-specific code (found in the `implementation` folder) to the other versions and do some testing to ensure
-everything works.
-
-Contributions are welcome and appreciated! I have recently rewritten the whole project,
-so that it would be much easier to work with.
-
-Also, if you know a better way to develop for multiple
-Minecraft versions that doesn't involve multiple git branches or hacky gradle scripts
-(perhaps a way to share common code between the implementations?), please let me know.
-
-Useful gradle tasks:
-- `[v1_19/v1_18/v1_17]:syncImplementations`
-    - Copy over common code to other implementations
-- `buildAll`
-    - Build all implementations and copy their jars to `build/` directory for easy distribution.
-- `[v1_19/v1_18/v1_17]:runClient`
-    - Start the target Minecraft version
+[GNU AGPL-3.0](LICENSE.md), like the original. If you pass on a modified version, you have to publish its source too.

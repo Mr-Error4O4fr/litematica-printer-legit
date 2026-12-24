@@ -1,20 +1,29 @@
 package me.aleksilassila.litematica.printer.guides.placement;
 
-import java.util.ArrayList;
+import me.aleksilassila.litematica.printer.SchematicBlockState;
+import me.aleksilassila.litematica.printer.legit.Aim;
+import me.aleksilassila.litematica.printer.legit.AimSearch;
+import me.aleksilassila.litematica.printer.legit.PlanRequest;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import javax.annotation.Nonnull;
-import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.actions.Action;
-import me.aleksilassila.litematica.printer.actions.PrepareAction;
-import me.aleksilassila.litematica.printer.implementation.PrinterPlacementContext;
 
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.*;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-
+/**
+ * Skulls, signs and banners. Standing ones take their rotation (16 steps of 22.5 degrees) from the player's
+ * yaw, so besides the normal aim points the guide looks for points on the clicked top face that lie exactly
+ * in the needed yaw direction as seen from the eye. Whether a point really gives the right rotation is
+ * decided by the placement simulation, which is why both possible conventions (yaw and yaw + 180) are tried.
+ */
 public class RotatingBlockGuide extends GeneralPlacementGuide {
     public RotatingBlockGuide(SchematicBlockState state) {
         super(state);
@@ -38,23 +47,19 @@ public class RotatingBlockGuide extends GeneralPlacementGuide {
     }
 
     @Override
-    public @Nonnull List<Action> execute(LocalPlayer player) {
-        PrinterPlacementContext ctx = getPlacementContext(player);
-
-        if (ctx == null)
-            return new ArrayList<>();
-
-        int rotation = getProperty(state.targetState, BlockStateProperties.ROTATION_16).orElse(0);
-        if (targetState.getBlock() instanceof BannerBlock || targetState.getBlock() instanceof StandingSignBlock) {
-            rotation = (rotation + 8) % 16;
+    protected void addExtraPoints(List<AimSearch.Candidate> out, LocalPlayer player, BlockPos clicked, BlockState clickedState,
+                                  Direction face, boolean sneak, PlanRequest request) {
+        Optional<Integer> rotation = getProperty(state.targetState, BlockStateProperties.ROTATION_16);
+        if (rotation.isEmpty() || face.getAxis() != Direction.Axis.Y) {
+            return;
         }
-
-        int distTo0 = rotation > 8 ? 16 - rotation : rotation;
-        float yaw = Math.round(distTo0 / 8f * 180f * (rotation > 8 ? -1 : 1));
-
-        List<Action> actions = super.execute(player);
-        actions.set(0, new PrepareAction(ctx, yaw, 0));
-
-        return actions;
+        Vec3 eye = Aim.eyeFor(player, AimSearch.sneakState(player, sneak));
+        float base = rotation.get() * 22.5F;
+        for (AABB local : clickedState.getShape(state.world, clicked, CollisionContext.of(player)).toAabbs()) {
+            AABB box = local.move(clicked);
+            for (float yaw : new float[]{base, base + 180.0F, base - 6.0F, base + 6.0F, base + 174.0F, base + 186.0F}) {
+                AimSearch.addPoint(out, player, clicked, face, Aim.pointAlongYaw(eye, box, face, yaw), sneak, request);
+            }
+        }
     }
 }

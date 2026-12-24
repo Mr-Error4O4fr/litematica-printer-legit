@@ -1,8 +1,11 @@
 package me.aleksilassila.litematica.printer;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import com.google.common.collect.ImmutableMap;
 
 import net.minecraft.world.item.Item;
@@ -24,6 +27,46 @@ abstract public class BlockHelper
 			FlowerPotBlock.class, BarrelBlock.class, BellBlock.class, SmithingTableBlock.class,
 			LoomBlock.class, CartographyTableBlock.class, GrindstoneBlock.class,
 			StonecutterBlock.class, SignBlock.class, AbstractCandleBlock.class));
+
+	private static final Map<Class<?>, Boolean> OWN_CLICK_HANDLER = new HashMap<>();
+
+	/**
+	 * Whether a right click on this block can do something other than placing against it (then the click
+	 * needs sneaking): it is in the list above, or it has its own use method. Minecraft 26.x is unobfuscated,
+	 * so the method names are the same in the dev client and in the game. Sneaking where it would not have
+	 * been needed changes nothing about the placement.
+	 */
+	public static boolean reactsToClicks(Block block) {
+		for (Class<?> clazz : interactiveBlocks) {
+			if (clazz.isInstance(block)) {
+				return true;
+			}
+		}
+		return OWN_CLICK_HANDLER.computeIfAbsent(block.getClass(), BlockHelper::hasOwnClickHandler);
+	}
+
+	/**
+	 * These only react to special items or a leashed animal, not to a block in the hand. Sneaking there would
+	 * only lower the eye, and a top face seen flat (a torch on a fence) then needs a closer standpoint.
+	 */
+	private static final List<Class<?>> IGNORE_A_HELD_BLOCK = List.of(
+			FenceBlock.class, PumpkinBlock.class, RedStoneOreBlock.class, TntBlock.class);
+
+	private static boolean hasOwnClickHandler(Class<?> type) {
+		for (Class<?> ignored : IGNORE_A_HELD_BLOCK) {
+			if (ignored.isAssignableFrom(type)) {
+				return false;
+			}
+		}
+		for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+			for (Method method : c.getDeclaredMethods()) {
+				if (method.getName().equals("useWithoutItem") || method.getName().equals("useItemOn")) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 
 	public static final Item[] SHOVEL_ITEMS = new Item[]{
 			Items.NETHERITE_SHOVEL,

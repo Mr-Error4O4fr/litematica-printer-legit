@@ -2,24 +2,27 @@ package me.aleksilassila.litematica.printer.guides.placement;
 
 import me.aleksilassila.litematica.printer.SchematicBlockState;
 import me.aleksilassila.litematica.printer.guides.Guide;
-import me.aleksilassila.litematica.printer.implementation.PrinterPlacementContext;
+import me.aleksilassila.litematica.printer.legit.AimSearch;
+import me.aleksilassila.litematica.printer.legit.PlanRequest;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.CandleBlock;
-import net.minecraft.world.level.block.SeaPickleBlock;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
-import javax.annotation.Nullable;
-import java.util.HashMap;
-import java.util.Optional;
 
-public class BlockReplacementGuide extends PlacementGuide {
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+
+/**
+ * Adds to the block that is already there by clicking the block itself: snow layers, sea pickles, candles,
+ * and the second half of a double slab. The clicked face matters (snow needs the top, a bottom slab needs
+ * its top or upper side), the simulation picks a face that works.
+ */
+public class BlockReplacementGuide extends GeneralPlacementGuide {
     private static final HashMap<IntegerProperty, Item> increasingProperties = new HashMap<>();
 
     static {
@@ -45,19 +48,29 @@ public class BlockReplacementGuide extends PlacementGuide {
         }
     }
 
+    /** Sneaking turns "add to this block" into a normal placement next to it. */
     @Override
-    protected boolean getUseShift(SchematicBlockState state) {
-        return false;
+    protected boolean mustNotSneak() {
+        return true;
     }
 
     @Override
-    public @Nullable PrinterPlacementContext getPlacementContext(LocalPlayer player) {
-        Optional<ItemStack> requiredItem = getRequiredItem(player);
-        int slot = getRequiredItemStackSlot(player);
-        if (requiredItem.isEmpty() || slot == -1) return null;
+    protected List<AimSearch.Candidate> getCandidates(LocalPlayer player, PlanRequest request) {
+        List<AimSearch.Candidate> candidates = new ArrayList<>();
+        for (Direction face : Direction.values()) {
+            AimSearch.addFace(candidates, player, state.blockPos, currentState, face, false, request);
+        }
+        candidates.sort(Comparator.comparingDouble(AimSearch.Candidate::cost));
+        return candidates;
+    }
 
-        BlockHitResult hitResult = new BlockHitResult(Vec3.atCenterOf(state.blockPos), Direction.UP, state.blockPos, false);
-        return new PrinterPlacementContext(player, hitResult, requiredItem.get(), slot);
+    @Override
+    protected boolean isAcceptable(BlockState result) {
+        if (increasingProperty != null && result.is(currentState.getBlock()) && result.hasProperty(increasingProperty)) {
+            int level = result.getValue(increasingProperty);
+            return level == currentLevel + 1 && level <= targetLevel;
+        }
+        return statesEqual(result, targetState);
     }
 
     @Override

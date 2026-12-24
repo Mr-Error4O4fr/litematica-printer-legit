@@ -14,6 +14,12 @@ public class EnderEyeGuide extends InteractionGuide {
         super(state);
     }
 
+    /** The effect comes from the item, so sneaking doesn't matter. */
+    @Override
+    protected boolean mustNotSneak() {
+        return false;
+    }
+
     @Override
     public boolean canExecute(LocalPlayer player) {
         if (!super.canExecute(player))
