@@ -5,7 +5,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import me.aleksilassila.litematica.printer.BlockHelper;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.config.Settings;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +28,7 @@ public class LogStrippingGuide extends InteractionGuide
 	@Override
 	public boolean canExecute(LocalPlayer player)
 	{
-		if (!Configs.STRIP_LOGS.getBooleanValue())
+		if (!Settings.STRIP_LOGS.get())
 		{
 			return false;
 		}

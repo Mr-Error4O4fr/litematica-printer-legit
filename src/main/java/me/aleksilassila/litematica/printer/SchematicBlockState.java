@@ -1,6 +1,6 @@
 package me.aleksilassila.litematica.printer;
 
-import fi.dy.masa.litematica.world.WorldSchematic;
+import me.aleksilassila.litematica.printer.schematic.SchematicSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -8,12 +8,12 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class SchematicBlockState {
     public final Level world;
-    public final WorldSchematic schematic;
+    public final SchematicSource schematic;
     public final BlockPos blockPos;
     public final BlockState targetState;
     public final BlockState currentState;
 
-    public SchematicBlockState(Level world, WorldSchematic schematic, BlockPos blockPos) {
+    public SchematicBlockState(Level world, SchematicSource schematic, BlockPos blockPos) {
         this.world = world;
         this.schematic = schematic;
         this.blockPos = blockPos;

@@ -7,7 +7,7 @@ import javax.annotation.Nullable;
 import me.aleksilassila.litematica.printer.BlockHelper;
 import me.aleksilassila.litematica.printer.Printer;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.config.Settings;
 import me.aleksilassila.litematica.printer.guides.Guide;
 import me.aleksilassila.litematica.printer.legit.PlayerSimulation;
 import me.aleksilassila.litematica.printer.legit.PrinterPlan;
@@ -30,8 +30,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import fi.dy.masa.litematica.util.ItemUtils;
-
 /**
  * Guide that clicks its neighbors to create a placement in target position.
  */
@@ -42,10 +40,10 @@ abstract public class PlacementGuide extends Guide
 		super(state);
 	}
 
+	/** What the pick block key would give for this state (a lily pad for itself, seeds for a crop, ...). */
 	protected ItemStack getBlockItem(BlockState state)
 	{
-		// Let's use the Litematica Pick Block Cache for this.
-		return ItemUtils.getItemForBlock(this.state.world, this.state.blockPos, state, true);
+		return state.getCloneItemStack(this.state.world, this.state.blockPos, false);
 	}
 
 	/** A block that is already there can only be added to by its own item (slab, candle, snow, eggs, vines). */
@@ -104,7 +102,7 @@ abstract public class PlacementGuide extends Guide
 		{
 			return false;
 		}
-        return Configs.REPLACE_FLUIDS_SOURCE_BLOCKS.getBooleanValue()
+        return Settings.REPLACE_FLUIDS_SOURCE_BLOCKS.get()
                 || getProperty(state.currentState, LiquidBlock.LEVEL).orElse(1) != 0;
 	}
 

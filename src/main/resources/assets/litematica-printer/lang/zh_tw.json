@@ -25,11 +25,5 @@
     "litematica-printer.config.generic.prettyName.printingRange": "列印範圍",
     "litematica-printer.config.generic.prettyName.replaceFluidSourceBlocks": "替換流體源方塊",
     "litematica-printer.config.generic.prettyName.rotate": "列印 - 方塊旋轉",
-    "litematica-printer.config.generic.prettyName.stripLogs": "原木剝皮",
-    "litematica-printer.config.hotkeys.comment.print": "按住按鍵時持續列印",
-    "litematica-printer.config.hotkeys.comment.togglePrintingMode": "快速切換列印模式的開關狀態",
-    "litematica-printer.config.hotkeys.name.print": "列印",
-    "litematica-printer.config.hotkeys.name.togglePrintingMode": "列印模式 - 開關",
-    "litematica-printer.config.hotkeys.prettyName.print": "執行列印",
-    "litematica-printer.config.hotkeys.prettyName.togglePrintingMode": "切換列印模式"
+    "litematica-printer.config.generic.prettyName.stripLogs": "原木剝皮"
 }

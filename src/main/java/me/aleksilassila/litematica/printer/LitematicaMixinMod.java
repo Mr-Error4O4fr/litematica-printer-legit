@@ -1,18 +1,31 @@
 package me.aleksilassila.litematica.printer;
 
-import me.aleksilassila.litematica.printer.config.VanillaKeys;
-import me.aleksilassila.litematica.printer.event.KeyCallbacks;
+import me.aleksilassila.litematica.printer.config.Keys;
+import me.aleksilassila.litematica.printer.config.LitematicaBindings;
+import me.aleksilassila.litematica.printer.config.SettingsCommand;
+import me.aleksilassila.litematica.printer.config.StandaloneConfig;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public class LitematicaMixinMod implements ModInitializer {
     public static Printer printer;
+    private static boolean toldMissing;
 
     @Override
     public void onInitialize() {
-        KeyCallbacks.init(Minecraft.getInstance());
-        VanillaKeys.register();
-        Printer.LOGGER.info("{} initialized.", PrinterReference.MOD_STRING);
+        if (Mods.LITEMATICA) {
+            LitematicaBindings.init();
+        } else {
+            StandaloneConfig.init();
+        }
+        Keys.register();
+        if (!Mods.LITEMATICA && FabricLoader.getInstance().isModLoaded("fabric-command-api-v2")) {
+            SettingsCommand.register();
+        }
+        Printer.LOGGER.info("{} initialized (Litematica: {}, BuildPrint: {}).", PrinterReference.MOD_STRING,
+                Mods.LITEMATICA, Mods.BUILDPRINT);
     }
 
     public static void onClientTickStart() {
@@ -30,11 +43,15 @@ public class LitematicaMixinMod implements ModInitializer {
         if (mc.player == null || mc.level == null) {
             return;
         }
+        if (!Mods.LITEMATICA && !Mods.BUILDPRINT && !toldMissing) {
+            toldMissing = true;
+            mc.player.sendSystemMessage(Component.translatable("litematica-printer.message.no_schematic_mod"));
+        }
         if (printer == null || printer.player != mc.player) {
             Printer.printDebug("Initializing printer, player: {}, client: {}", mc.player, mc);
             printer = new Printer(mc, mc.player);
         }
-        VanillaKeys.handle();
+        Keys.handle(mc);
         printer.controller.onKeybindPhase();
     }
 }

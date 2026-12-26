@@ -1,8 +1,7 @@
 package me.aleksilassila.litematica.printer.legit;
 
 import me.aleksilassila.litematica.printer.Printer;
-import me.aleksilassila.litematica.printer.config.Configs;
-import me.aleksilassila.litematica.printer.materials.MaterialListSync;
+import me.aleksilassila.litematica.printer.config.Settings;
 import me.aleksilassila.litematica.printer.mixin.LocalPlayerAccessor;
 import me.aleksilassila.litematica.printer.mixin.MinecraftInvoker;
 import net.minecraft.client.Minecraft;
@@ -55,6 +54,7 @@ public class PrinterController {
     /** Without a click for this long the action bar says why, then again after STATUS_EVERY_TICKS. */
     private static final int STATUS_AFTER_TICKS = 40;
     private static final int STATUS_EVERY_TICKS = 100;
+    private static final int CAMERA_MESSAGE_EVERY_TICKS = 100;
 
     /** True only while the printer itself calls startUseItem, so MinecraftMixin lets that click through. */
     private static boolean printerClicking = false;
@@ -64,7 +64,6 @@ public class PrinterController {
     private final LocalPlayer player;
     private final RotationManager rotation = new RotationManager();
     private final SilentCamera camera = new SilentCamera();
-    private final MaterialListSync materialList = new MaterialListSync();
     private int idleTicks;
 
     // Grim's DuplicateRotPlace flags two placements whose last yaw change (> 2 degrees) is exactly equal.
@@ -99,6 +98,7 @@ public class PrinterController {
     private int lastClickTick = -100;
     private int inactiveTick = -100;
     private int statusTick = -1000;
+    private int cameraToldTick = -1000;
     private int slotChangedTick = -100;
     private int pauseTicks;
 
@@ -154,6 +154,14 @@ public class PrinterController {
         unreplayed.clear();
     }
 
+    public void onUseItemSent() {
+        rotation.hold();
+    }
+
+    public void onTickEndSent() {
+        rotation.release();
+    }
+
     public void onClientTickStart() {
         tick++;
         if (pauseTicks > 0) {
@@ -194,9 +202,23 @@ public class PrinterController {
         if (camera.isDecoupled() && !PrintSettings.silentRotation()) {
             camera.couple(); // option switched off while the head was turned away
         }
-        materialList.tick(player, tick); // also when off: the last clicks are answered later
-        if (!printer.isPrintingEnabled() || shouldPause()) {
+        printer.schematic.tick(player, tick); // also when off: the last clicks are answered later
+        boolean enabled = printer.isPrintingEnabled();
+        // A free camera (Tweakeroo and others): the crosshair is the camera's, not the player's, and turns of
+        // the player may move that camera instead. So the head stays as it is, also no turning back.
+        boolean cameraAway = mc.getCameraEntity() != player;
+        if (cameraAway) {
+            camera.couple();
+            if (enabled) {
+                tellCameraAway();
+            }
+        }
+        if (!enabled || cameraAway || shouldPause()) {
             inactiveTick = tick;
+            if (state == State.SWAP_CLOSE) {
+                // The swap click is out: close as in the next tick, the player still stands this tick
+                swapClose();
+            }
             reset();
             returnHeadToCamera();
             return;
@@ -218,6 +240,16 @@ public class PrinterController {
         return mc.options.keyUse.isDown() || mc.options.keyAttack.isDown();
     }
 
+    private void tellCameraAway() {
+        if (tick - cameraToldTick < CAMERA_MESSAGE_EVERY_TICKS) {
+            return;
+        }
+        cameraToldTick = tick;
+        Component message = Component.translatable("litematica-printer.message.camera_away");
+        player.sendOverlayMessage(message);
+        Printer.printDebug("Status: {}", message.getString());
+    }
+
     private void idle() {
         releaseSneakIfUnused();
         // Also while plans keep coming that never get to a click (no slot to swap into, hotbarOnly)
@@ -233,7 +265,7 @@ public class PrinterController {
 
     /** Printing is on but nothing has been clicked for a while: say why, now and then. */
     private void showStatus() {
-        if (!Configs.SHOW_SKIP_REASON.getBooleanValue() || tick - statusTick < STATUS_EVERY_TICKS
+        if (!Settings.SHOW_SKIP_REASON.get() || tick - statusTick < STATUS_EVERY_TICKS
                 || tick - Math.max(lastClickTick, inactiveTick) < STATUS_AFTER_TICKS) {
             return;
         }
@@ -516,7 +548,7 @@ public class PrinterController {
         }
         printer.onClicked(plan.target());
         printer.clicked(plan.target(), stateBeforeClick);
-        materialList.onClicked(plan.target(), stateBeforeClick, tick);
+        printer.schematic.onClicked(plan.target(), stateBeforeClick, tick);
         BlockState now = player.level().getBlockState(plan.target());
         if (now.equals(stateBeforeClick)) {
             // Not predicted (note block, lever, ender eye): a second click now would be one too many
@@ -577,6 +609,12 @@ public class PrinterController {
     private boolean replan() {
         PrinterPlan next = plan.guide().plan(player, new PlanRequest(PrintSettings.autoRotate() ? null : crosshairBlock()));
         if (next == null) {
+            return false;
+        }
+        // The item may have left the hotbar meanwhile (another mod or the player moved it): prepare() can't select
+        // an inventory slot, the next findPlan() swaps it in as usual
+        if (!player.getAbilities().instabuild && !Inventory.isHotbarSlot(next.slot())) {
+            Printer.printDebug("Item nicht mehr in der Hotbar: {}", next);
             return false;
         }
         Printer.printDebug("Neu geplant: {}", next);

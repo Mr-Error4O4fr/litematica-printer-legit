@@ -1,6 +1,6 @@
 package me.aleksilassila.litematica.printer.legit;
 
-import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.config.Settings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -18,6 +18,19 @@ public class RotationManager {
     private static final double SETTLE_DEGREES = 0.5;
 
     private final Random random = new Random();
+    private boolean held;
+
+    /**
+     * A use item packet carries the rotation, and the movement packet of the same tick has to repeat it
+     * (Grim's BadPacketsJ). Another mod can send one at any time (auto eat), so no turn until the tick is over.
+     */
+    public void hold() {
+        held = true;
+    }
+
+    public void release() {
+        held = false;
+    }
 
     /** Turn units per mouse pixel, see MouseHandler.turnPlayer. Entity.turn multiplies them by 0.15. */
     public static double turnPerPixel(Minecraft mc) {
@@ -37,6 +50,9 @@ public class RotationManager {
 
     /** One mouse step to a random side, smaller than the settle tolerance. */
     public void nudge(Minecraft mc, LocalPlayer player) {
+        if (held) {
+            return;
+        }
         double unit = turnPerPixel(mc);
         player.turn(random.nextBoolean() ? unit : -unit, 0);
     }
@@ -54,7 +70,7 @@ public class RotationManager {
         double dYaw = Mth.wrapDegrees(yaw - player.getYRot());
         double dPitch = Mth.clamp(pitch, -90.0F, 90.0F) - player.getXRot();
         double dist = Math.sqrt(dYaw * dYaw + dPitch * dPitch);
-        if (dist < 1.0E-6) {
+        if (held || dist < 1.0E-6) {
             return;
         }
 
@@ -62,12 +78,12 @@ public class RotationManager {
         double sx;
         double sy;
         if (smooth) {
-            double maxSpeed = Configs.ROTATION_SPEED.getDoubleValue() * (0.85 + random.nextDouble() * 0.3);
+            double maxSpeed = Settings.ROTATION_SPEED.get() * (0.85 + random.nextDouble() * 0.3);
             double ease = 0.6 + random.nextDouble() * 0.3;
             move = Math.min(maxSpeed, Math.max(dist * ease, Math.min(dist, 1.5)));
             sx = dYaw * move / dist;
             sy = dPitch * move / dist;
-            double noise = Configs.ROTATION_JITTER.getDoubleValue() * Math.min(move, 8.0) * 0.2;
+            double noise = Settings.ROTATION_JITTER.get() * Math.min(move, 8.0) * 0.2;
             sx += (random.nextDouble() * 2 - 1) * noise;
             sy += (random.nextDouble() * 2 - 1) * noise * 0.6;
         } else {

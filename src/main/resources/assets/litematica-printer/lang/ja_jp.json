@@ -25,11 +25,5 @@
     "litematica-printer.config.generic.prettyName.printingRange": "プリント範囲",
     "litematica-printer.config.generic.prettyName.replaceFluidSourceBlocks": "液体源ブロックを置き換える",
     "litematica-printer.config.generic.prettyName.rotate": "回転",
-    "litematica-printer.config.generic.prettyName.stripLogs": "樹皮を剝ぐ",
-    "litematica-printer.config.hotkeys.comment.print": "このキーを押している間プリントする",
-    "litematica-printer.config.hotkeys.comment.togglePrintingMode": "プリントモードを素早く切り替える",
-    "litematica-printer.config.hotkeys.name.print": "プリント",
-    "litematica-printer.config.hotkeys.name.togglePrintingMode": "プリントモード切り替え",
-    "litematica-printer.config.hotkeys.prettyName.print": "プリント",
-    "litematica-printer.config.hotkeys.prettyName.togglePrintingMode": "プリントモード切り替え"
+    "litematica-printer.config.generic.prettyName.stripLogs": "樹皮を剝ぐ"
 }

@@ -1,16 +1,14 @@
 package me.aleksilassila.litematica.printer;
 
-import fi.dy.masa.litematica.data.DataManager;
-import fi.dy.masa.litematica.world.SchematicWorldHandler;
-import fi.dy.masa.litematica.world.WorldSchematic;
-import me.aleksilassila.litematica.printer.config.Configs;
-import me.aleksilassila.litematica.printer.config.Hotkeys;
+import me.aleksilassila.litematica.printer.config.Settings;
 import me.aleksilassila.litematica.printer.guides.Guide;
 import me.aleksilassila.litematica.printer.guides.Guides;
 import me.aleksilassila.litematica.printer.guides.interaction.InteractionGuide;
 import me.aleksilassila.litematica.printer.guides.placement.PlacementGuide;
 import me.aleksilassila.litematica.printer.legit.Aim;
 import me.aleksilassila.litematica.printer.legit.Backoff;
+import me.aleksilassila.litematica.printer.legit.BuildprintGate;
+import me.aleksilassila.litematica.printer.legit.TweakerooGate;
 import me.aleksilassila.litematica.printer.legit.ExcludeList;
 import me.aleksilassila.litematica.printer.legit.PlanRequest;
 import me.aleksilassila.litematica.printer.legit.PrintSettings;
@@ -18,6 +16,8 @@ import me.aleksilassila.litematica.printer.legit.PrinterController;
 import me.aleksilassila.litematica.printer.legit.PrinterPlan;
 import me.aleksilassila.litematica.printer.legit.SkipStatus;
 import me.aleksilassila.litematica.printer.legit.ServerSwitch;
+import me.aleksilassila.litematica.printer.schematic.SchematicSource;
+import me.aleksilassila.litematica.printer.schematic.Schematics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -51,8 +51,11 @@ public class Printer {
     @Nonnull
     public final LocalPlayer player;
     public final PrinterController controller;
+    public final SchematicSource schematic = Schematics.create();
     private final Guides interactionGuides = new Guides();
     private final ServerSwitch serverSwitch = new ServerSwitch();
+    private final BuildprintGate buildprintGate = Mods.BUILDPRINT ? new BuildprintGate() : null;
+    private final TweakerooGate tweakerooGate = Mods.TWEAKEROO ? new TweakerooGate() : null;
 
     private int tick = 0;
     private final Map<BlockPos, Integer> retryAt = new HashMap<>();
@@ -74,18 +77,18 @@ public class Printer {
     }
 
     public boolean isPrintingEnabled() {
-        if (SchematicWorldHandler.getSchematicWorld() == null) {
+        if (!schematic.isAvailable()) {
             return false;
         }
-        return serverSwitch.allows(player,
-                Configs.PRINT_MODE.getBooleanValue() || Hotkeys.PRINT.getKeybind().isPressed());
+        boolean wanted = serverSwitch.allows(player, Settings.PRINT_MODE.get());
+        return wanted && (buildprintGate == null || buildprintGate.allows(player))
+                && (tweakerooGate == null || tweakerooGate.allows(player));
     }
 
     /** Next click to do, or null. Without auto-rotation only the block under the crosshair is considered. */
     public @Nullable PrinterPlan findPlan() {
         tick++;
-        WorldSchematic worldSchematic = SchematicWorldHandler.getSchematicWorld();
-        if (worldSchematic == null) {
+        if (!schematic.isAvailable()) {
             return null;
         }
         if (retryAt.size() > 4096) {
@@ -104,7 +107,7 @@ public class Printer {
         PlanRequest request = new PlanRequest(fixedHit);
         List<BlockPos> positions = fixedHit != null
                 ? List.of(fixedHit.getBlockPos().relative(fixedHit.getDirection()), fixedHit.getBlockPos())
-                : getReachablePositions(worldSchematic);
+                : getReachablePositions();
         lastPositions = positions;
         backoff.purge(player.level(), controller.tick());
 
@@ -112,12 +115,12 @@ public class Printer {
         long deadline = System.nanoTime() + SEARCH_NANOS_PER_TICK;
         Vec3 eye = player.getEyePosition();
         double reach = PrintSettings.reach(player);
-        List<BlockPos> pending = fixedHit == null ? pendingInReach(worldSchematic, positions, eye, reach) : List.of();
+        List<BlockPos> pending = fixedHit == null ? pendingInReach(positions, eye, reach) : List.of();
         for (BlockPos position : positions) {
             if (retryAt.getOrDefault(position, Integer.MIN_VALUE) > tick || isAwaiting(position)) {
                 continue;
             }
-            SchematicBlockState state = new SchematicBlockState(player.level(), worldSchematic, position);
+            SchematicBlockState state = new SchematicBlockState(player.level(), schematic, position);
             if (state.targetState.equals(state.currentState) || state.targetState.isAir()
                     || ExcludeList.excludes(state.targetState, state.currentState)) {
                 continue;
@@ -137,7 +140,7 @@ public class Printer {
             request.reset();
             boolean tried = false;
             for (Guide guide : interactionGuides.getInteractionGuides(state)) {
-                boolean allowed = Configs.INTERACT_BLOCKS.getBooleanValue() || !(guide instanceof InteractionGuide);
+                boolean allowed = Settings.INTERACT_BLOCKS.get() || !(guide instanceof InteractionGuide);
                 if (allowed && guide.canExecute(player)) {
                     tried = true;
                     // Where a block already stands, "cannot be placed" says nothing (it may only be powered)
@@ -210,7 +213,7 @@ public class Printer {
     }
 
     /** Positions in reach whose block still differs from the schematic. */
-    private List<BlockPos> pendingInReach(WorldSchematic schematic, List<BlockPos> positions, Vec3 eye, double reach) {
+    private List<BlockPos> pendingInReach(List<BlockPos> positions, Vec3 eye, double reach) {
         List<BlockPos> pending = new ArrayList<>();
         demand.clear();
         for (BlockPos pos : positions) {
@@ -231,7 +234,7 @@ public class Printer {
     }
 
     /** The block is missing and its item sits in the main inventory only: placing it means a swap first. */
-    private boolean needsSwap(WorldSchematic schematic, BlockPos pos, Set<Item> hotbar) {
+    private boolean needsSwap(BlockPos pos, Set<Item> hotbar) {
         if (!player.level().getBlockState(pos).canBeReplaced()) {
             return false;
         }
@@ -251,11 +254,9 @@ public class Printer {
         if (reason != null) {
             status.note(position, reason, missing);
         }
-        if (reason != null && Configs.PRINT_DEBUG.getBooleanValue() && lastReason.put(position, reason) != reason) {
+        if (reason != null && Settings.PRINT_DEBUG.get() && lastReason.put(position, reason) != reason) {
             printDebug("Ueberspringe {} ({}): {}", position.toShortString(),
-                    SchematicWorldHandler.getSchematicWorld() != null
-                            ? SchematicWorldHandler.getSchematicWorld().getBlockState(position).getBlock().getName().getString()
-                            : "?", reason.text);
+                    schematic.getBlockState(position).getBlock().getName().getString(), reason.text);
         }
     }
 
@@ -278,8 +279,7 @@ public class Printer {
 
     /** Why the blocks in reach of the last search still wait (most frequent reason), or null. */
     public @Nullable Component statusMessage() {
-        WorldSchematic schematic = SchematicWorldHandler.getSchematicWorld();
-        if (schematic == null) {
+        if (!schematic.isAvailable()) {
             return null;
         }
         Vec3 eye = player.getEyePosition();
@@ -312,7 +312,7 @@ public class Printer {
      * block doesn't hide the support of the one behind it. Only positions that still differ from the
      * schematic, so that a finished build costs almost nothing.
      */
-    private List<BlockPos> getReachablePositions(WorldSchematic schematic) {
+    private List<BlockPos> getReachablePositions() {
         double reach = PrintSettings.reach(player);
         Vec3 eye = player.getEyePosition();
         int r = (int) Math.ceil(reach) + 1;
@@ -342,8 +342,7 @@ public class Printer {
                     double dy = Math.max(0, Math.max(pos.getY() - eye.y, eye.y - pos.getY() - 1));
                     double dz = Math.max(0, Math.max(pos.getZ() - eye.z, eye.z - pos.getZ() - 1));
                     double distanceSqr = dx * dx + dy * dy + dz * dz;
-                    if (distanceSqr > (reach + 1) * (reach + 1)
-                            || !DataManager.getRenderLayerRange().isPositionWithinRange(pos)) {
+                    if (distanceSqr > (reach + 1) * (reach + 1) || !schematic.isShown(pos)) {
                         continue;
                     }
                     double distance = Math.sqrt(distanceSqr);
@@ -353,7 +352,7 @@ public class Printer {
                         continue;
                     }
                     positions.add(pos);
-                    double swap = preferHotbar && needsSwap(schematic, pos, hotbar) ? 1000 : 0;
+                    double swap = preferHotbar && needsSwap(pos, hotbar) ? 1000 : 0;
                     double ahead = heading.dot(Vec3.atCenterOf(pos).subtract(eye)) * 12;
                     cost.put(pos, Aim.angleTo(player, eye, Vec3.atCenterOf(pos)) * turning + ahead
                             + (pos.getY() - feetY) * 8 - distance * 3 + swap);
@@ -365,7 +364,7 @@ public class Printer {
     }
 
     public static void printDebug(String key, Object... args) {
-        if (Configs.PRINT_DEBUG.getBooleanValue()) {
+        if (Settings.PRINT_DEBUG.get()) {
             LOGGER.info(key, args);
         }
     }

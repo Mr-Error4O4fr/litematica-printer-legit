@@ -25,11 +25,5 @@
     "litematica-printer.config.generic.prettyName.printingRange": "프린트 범위",
     "litematica-printer.config.generic.prettyName.replaceFluidSourceBlocks": "유체 원천 블록 교체",
     "litematica-printer.config.generic.prettyName.rotate": "회전",
-    "litematica-printer.config.generic.prettyName.stripLogs": "원목 벗기기",
-    "litematica-printer.config.hotkeys.comment.print": "이 키를 누르고 있는 동안 프린트가 진행됩니다.",
-    "litematica-printer.config.hotkeys.comment.togglePrintingMode": "프린트 모드를 빠르게 켜고 끌 수 있습니다.",
-    "litematica-printer.config.hotkeys.name.print": "프린트",
-    "litematica-printer.config.hotkeys.name.togglePrintingMode": "토글 프린트 모드",
-    "litematica-printer.config.hotkeys.prettyName.print": "프린트",
-    "litematica-printer.config.hotkeys.prettyName.togglePrintingMode": "토글 프린트 모드"
+    "litematica-printer.config.generic.prettyName.stripLogs": "원목 벗기기"
 }

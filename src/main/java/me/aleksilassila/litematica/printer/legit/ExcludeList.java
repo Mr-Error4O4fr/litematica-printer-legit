@@ -1,6 +1,6 @@
 package me.aleksilassila.litematica.printer.legit;
 
-import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.config.Settings;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
@@ -24,7 +24,7 @@ public final class ExcludeList {
     private static final Set<Identifier> IDS = new HashSet<>();
 
     public static boolean contains(Block block) {
-        List<String> current = Configs.EXCLUDE_BLOCKS.getStrings();
+        List<String> current = Settings.EXCLUDE_BLOCKS.get();
         if (!current.equals(entries)) {
             entries = List.copyOf(current);
             IDS.clear();

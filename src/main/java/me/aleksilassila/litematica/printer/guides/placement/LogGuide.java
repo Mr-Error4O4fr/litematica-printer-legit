@@ -7,7 +7,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import me.aleksilassila.litematica.printer.BlockHelper;
 import me.aleksilassila.litematica.printer.SchematicBlockState;
-import me.aleksilassila.litematica.printer.config.Configs;
+import me.aleksilassila.litematica.printer.config.Settings;
 import me.aleksilassila.litematica.printer.legit.PrintSettings;
 
 import net.minecraft.client.player.LocalPlayer;
@@ -69,7 +69,7 @@ public class LogGuide extends GeneralPlacementGuide
 	public boolean canExecute(LocalPlayer player)
 	{
         // Only a fallback: needs someone to strip it afterwards, and creative has the stripped block anyway
-        if (!Configs.STRIP_LOGS.getBooleanValue() || !Configs.INTERACT_BLOCKS.getBooleanValue()
+        if (!Settings.STRIP_LOGS.get() || !Settings.INTERACT_BLOCKS.get()
                 || player.getAbilities().instabuild)
         {
             return false;

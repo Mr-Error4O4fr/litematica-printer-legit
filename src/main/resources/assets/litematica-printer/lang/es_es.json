@@ -25,11 +25,5 @@
     "litematica-printer.config.generic.prettyName.printingRange": "Rango  de impresión",
     "litematica-printer.config.generic.prettyName.replaceFluidSourceBlocks": "Reemplazar agua por bloquea",
     "litematica-printer.config.generic.prettyName.rotate": "Girar",
-    "litematica-printer.config.generic.prettyName.stripLogs": "Registro de corteza",
-    "litematica-printer.config.hotkeys.comment.print": "Imprime mientras se presiona",
-    "litematica-printer.config.hotkeys.comment.togglePrintingMode": "Permite alternar rápidamente entre habilitado y desactivado del modo de impresión",
-    "litematica-printer.config.hotkeys.name.print": "Imprimir",
-    "litematica-printer.config.hotkeys.name.togglePrintingMode": "Alternar modo de impresión",
-    "litematica-printer.config.hotkeys.prettyName.print": "Imprimir",
-    "litematica-printer.config.hotkeys.prettyName.togglePrintingMode": "Cambiar modo de impresión"
+    "litematica-printer.config.generic.prettyName.stripLogs": "Registro de corteza"
 }
